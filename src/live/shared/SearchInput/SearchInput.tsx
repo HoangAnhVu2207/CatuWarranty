@@ -1,3 +1,4 @@
+import type {CompositionEventHandler} from 'react';
 import {SearchField} from '@/components/arc/search-field/search-field';
 import './SearchInput.scss';
 
@@ -6,11 +7,15 @@ export function SearchInput({
   onChange,
   placeholder,
   ariaLabel,
+  onCompositionStart,
+  onCompositionEnd,
 }: {
   value: string;
   onChange: (value: string) => void;
   placeholder: string;
   ariaLabel: string;
+  onCompositionStart?: CompositionEventHandler<HTMLInputElement>;
+  onCompositionEnd?: CompositionEventHandler<HTMLInputElement>;
 }) {
   return <div className="rgArcSearchWrap">
     <SearchField
@@ -19,6 +24,8 @@ export function SearchInput({
       onValueChange={onChange}
       placeholder={placeholder}
       aria-label={ariaLabel}
+      onCompositionStart={onCompositionStart}
+      onCompositionEnd={onCompositionEnd}
     />
   </div>;
 }

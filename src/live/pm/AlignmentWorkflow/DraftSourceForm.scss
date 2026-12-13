@@ -1,0 +1,34 @@
+.pmGeometryDraftFile {
+  display: grid;
+  gap: 6px;
+  margin-block: 12px;
+  min-inline-size: 0;
+
+  span {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+    color: var(--muted);
+  }
+}
+
+.pmGeometryDraftActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.pmGeometryDraftPreview {
+  display: grid;
+  gap: 6px;
+  padding: 12px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  font-variant-numeric: tabular-nums;
+
+  ul {
+    list-style: disc;
+    padding-inline-start: 20px;
+  }
+}

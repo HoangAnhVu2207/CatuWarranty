@@ -66,14 +66,16 @@ export function SupervisorLogin({loading, signingIn, error, notice, onSubmit}: L
   const [recoveryDone, setRecoveryDone] = useState('');
   const status = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
-    if (notice) status.current?.focus();
+    if (!notice) return;
+    const target = status.current?.closest<HTMLElement>('[role="status"]') ?? status.current;
+    target?.focus();
   }, [notice]);
 
   const handleSubmit: FormEventHandler<HTMLFormElement> = event => {
     const form = event.currentTarget;
     const email = String(new FormData(form).get('email') ?? '').trim();
     const password = String(new FormData(form).get('password') ?? '');
-    if (!email) { event.preventDefault(); setClientError('Vui lòng nhập email tài khoản Supervisor.'); return; }
+    if (!email) { event.preventDefault(); setClientError('Vui lòng nhập email tài khoản.'); return; }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { event.preventDefault(); setClientError('Định dạng email chưa hợp lệ.'); return; }
     if (!password) { event.preventDefault(); setClientError('Vui lòng nhập mật khẩu.'); return; }
     setClientError('');
@@ -105,7 +107,7 @@ export function SupervisorLogin({loading, signingIn, error, notice, onSubmit}: L
       <form className={styles.form} onSubmit={e => void handleRecovery(e)} noValidate aria-labelledby="signin-title" aria-busy={recoveryBusy}>
         <div className={styles.formHeading}>
           <h1 id="signin-title">Khôi phục mật khẩu</h1>
-          <p className={styles.description}>Nhập email tài khoản Supervisor để gửi yêu cầu cấp lại mật khẩu.</p>
+          <p className={styles.description}>Nhập email tài khoản để gửi yêu cầu cấp lại mật khẩu.</p>
         </div>
         {recoveryDone && <Alert tone="success" title="Đã ghi nhận yêu cầu">{recoveryDone}</Alert>}
         <Input
@@ -114,7 +116,7 @@ export function SupervisorLogin({loading, signingIn, error, notice, onSubmit}: L
           type="email"
           label="Email tài khoản"
           autoComplete="username"
-          placeholder="supervisor@roadguard.vn"
+          placeholder="ten@roadguard.vn"
           value={recoveryEmail}
           onChange={e => setRecoveryEmail(e.target.value)}
           required
@@ -134,16 +136,16 @@ export function SupervisorLogin({loading, signingIn, error, notice, onSubmit}: L
     <form className={styles.form} onSubmit={handleSubmit} noValidate aria-labelledby="signin-title" aria-busy={signingIn}>
       <div className={styles.formHeading}>
         <h1 id="signin-title">Đăng nhập</h1>
-        <p className={styles.description}>Cổng Giám sát bảo hành &amp; kiểm định tuyến RoadGuard.</p>
+        <p className={styles.description}>Cổng Giám sát &amp; Quản lý dự án RoadGuard.</p>
       </div>
-      {notice && <Alert tone="success" title="Thông báo"><span ref={status} tabIndex={-1}>{notice}</span></Alert>}
+      {notice && <Alert tone="success" title="Thông báo" tabIndex={-1}><span ref={status}>{notice}</span></Alert>}
       <Input
         id="sup-email"
         name="email"
         type="email"
         label="Email"
         autoComplete="username"
-        placeholder="supervisor@roadguard.vn"
+        placeholder="ten@roadguard.vn"
         required
       />
       <PasswordField

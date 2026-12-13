@@ -1,0 +1,236 @@
+.pmFieldCreateCard {
+  padding: 16px;
+  border: 1px solid var(--border, #e7dfd5);
+  border-radius: 12px;
+  background: var(--surface, #ffffff);
+}
+
+.pmFieldCreateBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 9px;
+  border: 1px solid #9a3412;
+  background: #c2410c;
+  color: #ffffff;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+
+  &:hover:not(:disabled) {
+    background: #9a3412;
+  }
+
+  &:focus-visible {
+    outline: 2px solid #9a3412;
+    outline-offset: 2px;
+  }
+}
+
+.pmFieldActionsCard {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+
+  button.primary {
+    background: #c2410c;
+    color: #ffffff;
+    border: 1px solid #9a3412;
+
+    &:hover:not(:disabled) {
+      background: #9a3412;
+    }
+
+    &:focus-visible {
+      outline: 2px solid #9a3412;
+      outline-offset: 2px;
+    }
+  }
+}
+
+.pmFieldActionsHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+
+  h2 {
+    margin: 0 0 4px;
+  }
+
+  p {
+    margin: 0;
+    font-size: 0.875rem;
+  }
+}
+
+.pmFieldActionButtons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 38px;
+    padding: 0 12px;
+    border-radius: 9px;
+    font-size: 0.875rem;
+    font-weight: 600;
+    cursor: pointer;
+    max-width: 100%;
+    white-space: nowrap;
+  }
+}
+
+.pmFieldActionForm {
+  min-width: 0;
+
+  fieldset {
+    display: grid;
+    gap: 12px;
+    min-width: 0;
+    padding: 16px;
+    margin: 0;
+    border: 1px solid var(--border, #e7dfd5);
+    border-radius: 10px;
+    background: var(--surface-soft, #faf7f2);
+  }
+
+  legend {
+    padding: 0 6px;
+    font-size: 0.95rem;
+    font-weight: 650;
+    color: var(--ink, #292524);
+  }
+
+  label {
+    display: grid;
+    gap: 6px;
+    min-width: 0;
+    font-size: 0.875rem;
+    font-weight: 550;
+  }
+
+  input,
+  select,
+  textarea {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    font: inherit;
+  }
+}
+
+.pmFieldActionGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 12px;
+  min-width: 0;
+}
+
+.pmFieldFullSpan {
+  grid-column: 1 / -1;
+}
+
+.pmFieldCrewField {
+  min-width: 0;
+}
+
+.pmFieldHandoverBox {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 8px;
+  border: 1px dashed var(--border, #d6ccc2);
+  background: var(--surface, #ffffff);
+  min-width: 0;
+}
+
+.pmFieldHandoverHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 0.875rem;
+}
+
+.pmFieldCheckInline {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 6px;
+  font-weight: 500;
+  cursor: pointer;
+
+  input[type='checkbox'] {
+    width: auto;
+    min-height: auto;
+    margin: 0;
+  }
+}
+
+.pmFieldActionSubmitRow {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pmFieldActionAlert {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #b91c1c;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.pmFieldActionStatus {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  color: #065f46;
+  font-size: 0.875rem;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+:root[data-theme='dark'] .pmFieldActionsCard {
+  &.pmFieldCreateCard {
+    background: var(--surface, #1c1917);
+  }
+
+  .pmFieldActionForm fieldset {
+    background: var(--surface, #1c1917);
+  }
+
+  .pmFieldHandoverBox {
+    background: var(--surface-soft, #292524);
+  }
+
+  .pmFieldActionAlert {
+    background: color-mix(in srgb, #dc2626 16%, transparent);
+    border-color: color-mix(in srgb, #dc2626 40%, transparent);
+    color: #fca5a5;
+  }
+
+  .pmFieldActionStatus {
+    background: color-mix(in srgb, #10b981 16%, transparent);
+    border-color: color-mix(in srgb, #10b981 40%, transparent);
+    color: #6ee7b7;
+  }
+}

@@ -3,9 +3,10 @@ import {
   AlertTriangle, ArrowRight, BellRing, CheckCircle2, Clock3, RefreshCw, ShieldAlert, ShieldCheck, UserCheck, Zap,
 } from 'lucide-react';
 import {errorText, request, writeJson} from '../core/http';
+import {directory} from '../Personnel/personnel.api';
 import {
-  isFastTrack, isNormalRepair, repairItemHref, repairItems, repairRoot, repairStatusLabel,
-  type RepairEligibility, type RepairItem,
+  isFastTrack, isNormalRepair, readRepairEligibility, repairItemHref, repairItems, repairRoot, repairStatusLabel,
+  type RepairItem,
 } from '../Repairs/repairs.api';
 import {projectRoot} from '../core/schedule';
 import {useResource} from '../core/resource';
@@ -16,7 +17,7 @@ import {LockHint} from '../shared/LockHint/LockHint';
 import {PageHeader} from '../shared/PageHeader/PageHeader';
 import {KpiCard, KpiStrip} from '../shared/KpiCard/KpiCard';
 import {TabBar} from '../shared/TabBar/TabBar';
-import {Duties} from '../Inbox/Inbox';
+import {clockKindLabel, DutyList, useDutyList} from '../Inbox/Inbox';
 import {formatDateTime, reasonLabel, statusLabel} from '../core/labels';
 import {workspaceHref} from '../core/navigation';
 import './UrgentSafety.scss';
@@ -41,35 +42,116 @@ type ReceivingRequest = {
   sourceKind?: string;
   status?: string;
   responsibleActorId?: string;
+  responsibleRole?: string;
   acknowledgmentId?: string | null;
+  acknowledgedAt?: string | null;
   acknowledgedAtUtc?: string | null;
+  completedAt?: string | null;
+  currentDueAt?: string | null;
   dueAtUtc?: string | null;
   version: string;
 };
 
-type NotificationSupervisorInfo = {
-  assignmentId?: string;
-  supervisorId?: string;
-  status?: string;
-  assignedAt?: string;
-  revokedAt?: string | null;
-  version?: string;
+type UrgentTab = 'fast-track' | 'safety' | 'receiving' | 'overdue';
+
+function isUrgentTab(value?: string): value is UrgentTab {
+  return value === 'fast-track' || value === 'safety' || value === 'receiving' || value === 'overdue';
+}
+
+async function pendingReceivingRequests(project: string, signal: AbortSignal) {
+  const items = new Map<string, ReceivingRequest>();
+  const seen = new Set<string>();
+  let after: string | undefined;
+  do {
+    const query = new URLSearchParams({limit: '50'});
+    if (after) query.set('after', after);
+    const page = await request<{items: ReceivingRequest[]; continuation?: string} | ReceivingRequest[]>(
+      `${projectRoot(project)}/receiving-requests?${query}`, {signal},
+    );
+    const rows = Array.isArray(page) ? page : page.items;
+    for (const row of rows) {
+      if (!row.acknowledgmentId && !row.acknowledgedAt && !row.acknowledgedAtUtc && !row.completedAt) items.set(row.id, row);
+    }
+    after = Array.isArray(page) ? undefined : page.continuation;
+    if (after) {
+      if (seen.has(after)) throw Error('Không thể tải đầy đủ danh sách yêu cầu tiếp nhận.');
+      seen.add(after);
+    }
+  } while (after);
+  return [...items.values()];
+}
+
+const eligibilityPolicy: Record<string, string> = {
+  CONFIGURED: 'Đã thiết lập', NOT_CONFIGURED: 'Chưa thiết lập', REVOKED: 'Đã thu hồi', UNAVAILABLE: 'Chưa có dữ liệu',
 };
 
-type SupervisorUser = {id: string; displayName?: string; fullName?: string; email?: string; role?: string};
+function UrgentRepairCard({project, pack, item}: {project: string; pack: string; item: RepairItem}) {
+  const [checks, setChecks] = useState(0);
+  const [showAssignment, setShowAssignment] = useState(false);
+  const path = `${repairRoot(project)}/${pack}/items/${item.id}`;
+  const eligibility = useResource(`${path}/eligibility/${item.version}/${checks}`, async signal =>
+    checks ? readRepairEligibility(path, item, signal) : null,
+  );
+  const checking = checks > 0 && eligibility.data === undefined && !eligibility.error;
+  const result = eligibility.data;
+  const eligibilityId = `urgent-eligibility-${item.id}`;
+  const assignmentId = `urgent-assignment-${item.id}`;
 
-type UrgentTab = 'fast-track' | 'safety' | 'duties';
+  return <article className="urgentItemCard">
+    <div className="urgentItemTop">
+      <div className="urgentMeta">
+        <strong><Zap size={15} aria-hidden="true"/>Sửa chữa cấp bách</strong>
+        <ShortId value={item.id} label="mã hạng mục" compact/>
+        <StatusPill tone={item.state === 'Confirmed' ? 'ok' : 'wait'}>{repairStatusLabel(item)}</StatusPill>
+      </div>
+      <div className="urgentActions">
+        <button type="button" className="secondary" disabled={checking} aria-controls={eligibilityId}
+          onClick={() => setChecks(value => value + 1)}>Kiểm tra điều kiện</button>
+        <button type="button" className="secondary" aria-expanded={showAssignment} aria-controls={assignmentId}
+          onClick={() => setShowAssignment(value => !value)}>
+          <BellRing size={14} aria-hidden="true"/>Giám sát cảnh báo
+        </button>
+        <a className="secondary recordLink" href={repairItemHref(project, pack, item.id)}>
+          Mở hồ sơ <ArrowRight size={14}/>
+        </a>
+      </div>
+    </div>
 
-export default function UrgentSafety({project, initialTab}: {project: string; initialTab?: UrgentTab}) {
+    <div className="urgentSubBox" id={eligibilityId} role="status" hidden={checks === 0}>
+      {checking && <p>Đang kiểm tra điều kiện…</p>}
+      {eligibility.error && <p>{eligibility.error}</p>}
+      {result === null && <p>Chưa có phân công đội sửa chữa hiện hành. Hãy kiểm tra lại sau khi Quản lý dự án cập nhật phân công.</p>}
+      {result && <>
+        <div className="urgentMeta">
+          <StatusPill tone={result.eligible ? 'ok' : 'issue'}>
+            {result.eligible ? 'Đủ điều kiện xử lý cấp bách' : 'Chưa đủ điều kiện xử lý cấp bách'}
+          </StatusPill>
+          <span>Chính sách: <b>{eligibilityPolicy[result.policyState] ?? 'Chưa xác định'}</b></span>
+          {result.executionExpiresAt && <span>Hạn thi công: <b>{formatDateTime(result.executionExpiresAt)}</b></span>}
+        </div>
+        {result.missingReasons.length > 0 && <p>{[...new Set(result.missingReasons.map(reasonLabel))].join(' · ')}</p>}
+      </>}
+    </div>
+
+    <div className="urgentSubBox" id={assignmentId} hidden={!showAssignment}>
+      <strong>Phân công nhận cảnh báo</strong>
+      <p>Quản lý dự án phụ trách phân công và xác nhận người đang nhận cảnh báo cho hạng mục này.</p>
+    </div>
+  </article>;
+}
+
+function acceptsSupervisorAppointment(request: ReceivingRequest) {
+  return request.kind === 'SupervisorEscalation' && request.responsibleRole === 'Supervisor';
+}
+
+export default function UrgentSafety({project, userId, initialTab}: {project: string; userId: string; initialTab?: string}) {
   const {capabilities} = usePreviewConfig();
-  const [tab, setTab] = useState<UrgentTab>(initialTab ?? 'fast-track');
+  const [tab, setTab] = useState<UrgentTab>(() => initialTab === 'duties' ? 'receiving'
+    : isUrgentTab(initialTab) ? initialTab : 'fast-track');
+  const [safetyOpened, setSafetyOpened] = useState(tab === 'safety');
   const [refresh, setRefresh] = useState(0);
   const [notice, setNotice] = useState('');
 
-  // Eligibility & Notification Supervisor lookup per item
-  const [eligibilityByItem, setEligibilityByItem] = useState<Record<string, RepairEligibility | string>>({});
-  const [notifSupByItem, setNotifSupByItem] = useState<Record<string, NotificationSupervisorInfo | string>>({});
-  const [selectedSupId, setSelectedSupId] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState('');
 
   // Receiving request appointment inputs
@@ -77,32 +159,23 @@ export default function UrgentSafety({project, initialTab}: {project: string; in
   const [appointReason, setAppointReason] = useState<Record<string, string>>({});
 
   const repairsState = useResource(`urgent-repairs/${project}/${refresh}`, signal => repairItems(project, signal));
-  const receivingState = useResource(`urgent-receiving/${project}/${refresh}`, async signal => {
-    try {
-      const res = await request<{items?: ReceivingRequest[]} | ReceivingRequest[]>(`${projectRoot(project)}/receiving-requests?limit=50`, {signal});
-      return Array.isArray(res) ? res : res.items ?? [];
-    } catch {
-      return [] as ReceivingRequest[];
-    }
-  });
-  const supervisorsState = useResource(`urgent-sups/${project}`, async signal => {
-    try {
-      const res = await request<{items?: SupervisorUser[]} | SupervisorUser[]>('/users?role=SUPERVISOR&status=ACTIVE', {signal});
-      return Array.isArray(res) ? res : res.items ?? [];
-    } catch {
-      return [] as SupervisorUser[];
-    }
+  const receivingState = useResource(`urgent-receiving/${project}/${refresh}`, signal => pendingReceivingRequests(project, signal));
+  const overdue = useDutyList(project, refresh, true);
+  const receivingList = receivingState.data ?? [];
+  const canAppoint = tab === 'receiving' && capabilities.manageUrgentDuties === true && receivingList.some(acceptsSupervisorAppointment);
+  const supervisorsState = useResource(`urgent-sups/${project}/${canAppoint}`, async signal => {
+    return canAppoint ? directory('/users?role=SUPERVISOR&status=ACTIVE', signal) : [];
   });
 
-  const allRepairs = repairsState.data ?? [];
-  const fastTrackRows = useMemo(() => allRepairs.filter(r => isFastTrack(r.item)), [allRepairs]);
-  const normalRows = useMemo(() => allRepairs.filter(r => isNormalRepair(r.item)), [allRepairs]);
+  const fastTrackRows = useMemo(() => repairsState.data?.filter(r => isFastTrack(r.item)) ?? [], [repairsState.data]);
+  const normalRows = useMemo(() => repairsState.data?.filter(r => isNormalRepair(r.item)) ?? [], [repairsState.data]);
 
   // Temporary safety obligations across active Normal items (bounded to first 12 items)
   const safetyState = useResource(
-    tab === 'safety' ? `urgent-safety/${project}/${normalRows.length}/${refresh}` : '',
+    safetyOpened && repairsState.data ? `urgent-safety/${project}/${refresh}` : '',
     async signal => {
       const out: {pack: string; item: RepairItem; obligations: TempSafetyObligation[]}[] = [];
+      if (!safetyOpened || !repairsState.data) return out;
       for (const row of normalRows.slice(0, 12)) {
         try {
           const url = `${repairRoot(project)}/${row.pack}/items/${row.item.id}/temporary-safety-obligations`;
@@ -117,58 +190,10 @@ export default function UrgentSafety({project, initialTab}: {project: string; in
     },
   );
 
-  const receivingList = receivingState.data ?? [];
   const supervisors = supervisorsState.data ?? [];
 
-  async function inspectEligibility(row: {pack: string; item: RepairItem}) {
-    setBusyId(row.item.id);
-    try {
-      const url = `${repairRoot(project)}/${row.pack}/items/${row.item.id}/eligibility`;
-      const data = await request<RepairEligibility>(url);
-      setEligibilityByItem(prev => ({...prev, [row.item.id]: data}));
-    } catch (e) {
-      setEligibilityByItem(prev => ({...prev, [row.item.id]: errorText(e)}));
-    } finally {
-      setBusyId('');
-    }
-  }
-
-  async function loadNotifSupervisor(row: {pack: string; item: RepairItem}) {
-    setBusyId('ns-' + row.item.id);
-    try {
-      const url = `${repairRoot(project)}/${row.pack}/items/${row.item.id}/notification-supervisor`;
-      const data = await request<NotificationSupervisorInfo>(url);
-      setNotifSupByItem(prev => ({...prev, [row.item.id]: data}));
-    } catch (e) {
-      setNotifSupByItem(prev => ({...prev, [row.item.id]: errorText(e)}));
-    } finally {
-      setBusyId('');
-    }
-  }
-
-  async function assignNotifSupervisor(row: {pack: string; item: RepairItem}) {
-    const supId = (selectedSupId[row.item.id] ?? '').trim();
-    if (!supId) {
-      setNotice('Vui lòng chọn Giám sát viên nhận thông báo cho hạng mục này.');
-      return;
-    }
-    setBusyId('ns-put-' + row.item.id);
-    setNotice('');
-    try {
-      const existing = notifSupByItem[row.item.id];
-      const version = typeof existing === 'object' ? existing?.version : undefined;
-      const url = `${repairRoot(project)}/${row.pack}/items/${row.item.id}/notification-supervisor`;
-      const saved = await writeJson<NotificationSupervisorInfo>(url, 'PUT', JSON.stringify({supervisorId: supId}), crypto.randomUUID(), version);
-      setNotifSupByItem(prev => ({...prev, [row.item.id]: saved}));
-      setNotice(`Đã gán Giám sát viên nhận thông báo cho hạng mục #${row.item.id.slice(0, 4)}.`);
-    } catch (e) {
-      setNotice(errorText(e));
-    } finally {
-      setBusyId('');
-    }
-  }
-
   async function ackReceiving(req: ReceivingRequest) {
+    if (!capabilities.manageUrgentDuties || req.responsibleRole !== 'Supervisor' || req.responsibleActorId !== userId) return;
     setBusyId('ack-' + req.id);
     setNotice('');
     try {
@@ -184,6 +209,7 @@ export default function UrgentSafety({project, initialTab}: {project: string; in
   }
 
   async function appointReceiving(req: ReceivingRequest) {
+    if (!canAppoint || !acceptsSupervisorAppointment(req)) return;
     const assigneeId = (appointAssignee[req.id] ?? '').trim();
     const reason = (appointReason[req.id] ?? '').trim();
     if (!assigneeId || !reason) {
@@ -207,7 +233,7 @@ export default function UrgentSafety({project, initialTab}: {project: string; in
   return <section className="stack urgentPage">
     <PageHeader
       title="Xử lý cấp bách & An toàn"
-      subtitle="Giám sát sửa chữa cấp bách (Fast Track), nghĩa vụ an toàn tạm thời, yêu cầu tiếp nhận và cảnh báo quá hạn SLA."
+      subtitle="Theo dõi sửa chữa cấp bách, an toàn tạm thời, yêu cầu chờ tiếp nhận và nghĩa vụ quá hạn."
       actions={<button type="button" className="secondary" onClick={() => setRefresh(v => v + 1)}>
         <RefreshCw size={15} aria-hidden="true"/>Làm mới
       </button>}
@@ -216,97 +242,52 @@ export default function UrgentSafety({project, initialTab}: {project: string; in
     {notice && <p className="urgentNotice" role="status">{notice}</p>}
 
     <KpiStrip>
-      <KpiCard label="Sửa chữa cấp bách (Fast Track)" value={fastTrackRows.length} hint="Hạng mục ưu tiên cao"
+      <KpiCard label="Sửa chữa cấp bách" value={repairsState.data ? String(fastTrackRows.length) : '—'}
+        hint={repairsState.error ? 'Chưa tải được danh sách' : repairsState.data ? 'Hạng mục ưu tiên cao' : 'Đang tải số liệu…'}
         tone={fastTrackRows.length > 0 ? 'wait' : 'default'} icon={<Zap size={18}/>}/>
-      <KpiCard label="Nghĩa vụ an toàn tạm thời" value={safetyState.data?.length ?? 0} hint="Hạng mục tiêu chuẩn cần giám sát"
-        tone={(safetyState.data?.length ?? 0) > 0 ? 'issue' : 'ok'} icon={<AlertTriangle size={18}/>}/>
-      <KpiCard label="Yêu cầu tiếp nhận xử lý" value={receivingList.length}
-        hint={`${receivingList.filter(r => !r.acknowledgmentId).length} chờ xác nhận tiếp nhận`}
-        tone={receivingList.filter(r => !r.acknowledgmentId).length > 0 ? 'issue' : 'ok'} icon={<Clock3 size={18}/>}/>
+      <KpiCard label="Nghĩa vụ an toàn tạm thời" value={safetyOpened && repairsState.data && safetyState.data ? String(safetyState.data.length) : '—'}
+        hint={safetyOpened ? 'Hạng mục tiêu chuẩn cần giám sát' : 'Mở tab để xem số liệu'} icon={<AlertTriangle size={18}/>}/>
+      <KpiCard label="Yêu cầu chờ tiếp nhận" value={receivingState.data ? String(receivingList.length) : '—'}
+        hint={receivingState.error ? 'Chưa tải được danh sách' : receivingState.data ? 'Chờ xác nhận tiếp nhận' : 'Đang tải số liệu…'}
+        tone={receivingList.length > 0 ? 'wait' : 'default'} icon={<UserCheck size={18}/>}/>
+      <KpiCard label="Nghĩa vụ quá hạn" value={overdue.state.data ? String(overdue.clocks.length) : '—'}
+        hint={overdue.state.error ? 'Chưa tải được danh sách' : overdue.state.data ? 'Cần theo dõi xử lý' : 'Đang tải số liệu…'}
+        tone={overdue.clocks.length > 0 ? 'issue' : 'default'} icon={<Clock3 size={18}/>}/>
     </KpiStrip>
 
     <TabBar
       ariaLabel="Phân mục xử lý cấp bách và an toàn"
       active={tab}
-      onChange={setTab}
+      onChange={next => {
+        if (next === 'safety') setSafetyOpened(true);
+        setTab(next);
+      }}
       items={[
-        {id: 'fast-track', label: `Sửa chữa cấp bách (Fast Track · ${fastTrackRows.length})`, icon: <Zap size={15} aria-hidden="true"/>},
+        {id: 'fast-track', label: 'Sửa chữa cấp bách', badge: repairsState.data ? fastTrackRows.length : undefined, reserveBadge: true, icon: <Zap size={15} aria-hidden="true"/>},
         {id: 'safety', label: 'An toàn tạm thời', icon: <AlertTriangle size={15} aria-hidden="true"/>},
-        {id: 'duties', label: `Tiếp nhận & Quá hạn SLA (${receivingList.length})`, icon: <Clock3 size={15} aria-hidden="true"/>},
+        {id: 'receiving', label: 'Chờ tiếp nhận', badge: receivingState.data ? receivingList.length : undefined, reserveBadge: true, icon: <UserCheck size={15} aria-hidden="true"/>},
+        {id: 'overdue', label: 'Quá hạn', badge: overdue.state.data ? overdue.clocks.length : undefined, reserveBadge: true, hot: overdue.clocks.length > 0, icon: <Clock3 size={15} aria-hidden="true"/>},
       ]}
     />
 
     {tab === 'fast-track' && <section className="panel stack">
       <div className="urgentSectionHead">
-        <h2>Hạng mục sửa chữa cấp bách (Fast Track)</h2>
+        <h2>Hạng mục sửa chữa cấp bách</h2>
         <a className="secondary recordLink" href={workspaceHref(project, 'repairs')}>
           Mở toàn bộ Hồ sơ sửa chữa <ArrowRight size={14}/>
         </a>
       </div>
       <LockHint compact
-        title="Phạm vi thẩm quyền của Giám sát viên ở luồng Fast Track"
-        reason="Theo quy định BE, Fast Track là luồng xử lý khẩn cấp nên PM chịu trách nhiệm xác nhận hoàn tất cuối cùng."
-        solution="Giám sát viên kiểm tra điều kiện áp dụng (Eligibility), phân công Giám sát nhận cảnh báo và theo dõi tiến độ thực tế tại đây."
+        title="Phạm vi thẩm quyền của Giám sát viên"
+        reason="Quản lý dự án phân công người nhận cảnh báo và xác nhận hoàn tất sửa chữa cấp bách."
+        solution="Giám sát viên có thể kiểm tra điều kiện xử lý và xem hồ sơ để theo dõi tiến độ."
       />
-      <ResourceState state={repairsState} loading="Đang tải danh sách hạng mục Fast Track…"/>
-      {repairsState.data && !fastTrackRows.length && <EmptyState title="Hiện không có hạng mục sửa chữa cấp bách (Fast Track).">
-        Khi phát sinh lỗi nguy hiểm đủ chính sách Fast Track, hạng mục sẽ xuất hiện tại đây để Giám sát viên theo dõi sát tiến độ.
+      <ResourceState state={repairsState} loading="Đang tải hạng mục sửa chữa cấp bách…"/>
+      {repairsState.data && !fastTrackRows.length && <EmptyState title="Hiện không có hạng mục sửa chữa cấp bách.">
+        Hạng mục đủ điều kiện xử lý cấp bách sẽ xuất hiện tại đây để Giám sát viên theo dõi.
       </EmptyState>}
       {fastTrackRows.length > 0 && <div className="urgentCardList">
-        {fastTrackRows.map(row => {
-          const elig = eligibilityByItem[row.item.id];
-          const ns = notifSupByItem[row.item.id];
-          return <article key={row.item.id} className="urgentItemCard">
-            <div className="urgentItemTop">
-              <div className="urgentMeta">
-                <strong><Zap size={15} aria-hidden="true"/>Fast Track</strong>
-                <ShortId value={row.item.id} label="mã hạng mục" compact/>
-                <StatusPill tone={row.item.state === 'Confirmed' ? 'ok' : 'wait'}>{repairStatusLabel(row.item)}</StatusPill>
-              </div>
-              <div className="urgentActions">
-                <button type="button" className="secondary" disabled={busyId === row.item.id}
-                  onClick={() => void inspectEligibility(row)}>Kiểm tra điều kiện</button>
-                <button type="button" className="secondary" disabled={busyId === 'ns-' + row.item.id}
-                  onClick={() => void loadNotifSupervisor(row)}>
-                  <BellRing size={14} aria-hidden="true"/>Giám sát cảnh báo
-                </button>
-                <a className="secondary recordLink" href={repairItemHref(project, row.pack, row.item.id)}>
-                  Mở hồ sơ <ArrowRight size={14}/>
-                </a>
-              </div>
-            </div>
-
-            {elig && <div className="urgentSubBox">
-              {typeof elig === 'string' ? <p>{elig}</p> : <>
-                <div className="urgentMeta">
-                  <StatusPill tone={elig.eligible ? 'ok' : 'issue'}>
-                    {elig.eligible ? 'Đủ điều kiện Fast Track' : 'Không đủ điều kiện'}
-                  </StatusPill>
-                  <span>Chính sách: <b>{statusLabel(elig.policyState)}</b></span>
-                  {elig.executionExpiresAt && <span>Hạn thi công: <b>{formatDateTime(elig.executionExpiresAt)}</b></span>}
-                </div>
-                {elig.missingReasons.length > 0 && <p>Lý do thiếu điều kiện: {elig.missingReasons.map(reasonLabel).join(' · ')}</p>}
-              </>}
-            </div>}
-
-            {ns !== undefined && <div className="urgentSubBox">
-              {typeof ns === 'string' ? <p>{ns}</p> : <div className="urgentMeta">
-                <span>Giám sát nhận thông báo hiện tại:</span>
-                {ns.supervisorId ? <ShortId value={ns.supervisorId} label="mã giám sát" compact/> : <b>Chưa phân công</b>}
-                {ns.status && <StatusPill tone="ok">{statusLabel(ns.status)}</StatusPill>}
-              </div>}
-              {capabilities.manageNotificationSupervisor && supervisors.length > 0 && <div className="urgentInlineForm">
-                <select value={selectedSupId[row.item.id] ?? ''}
-                  onChange={e => setSelectedSupId(prev => ({...prev, [row.item.id]: e.target.value}))}>
-                  <option value="">— Chọn Giám sát viên nhận thông báo —</option>
-                  {supervisors.map(u => <option key={u.id} value={u.id}>{u.displayName || u.fullName || u.email || u.id.slice(0, 8)}</option>)}
-                </select>
-                <button type="button" disabled={busyId === 'ns-put-' + row.item.id}
-                  onClick={() => void assignNotifSupervisor(row)}>Cập nhật phân công</button>
-              </div>}
-            </div>}
-          </article>;
-        })}
+        {fastTrackRows.map(({item, pack}) => <UrgentRepairCard key={item.id} project={project} pack={pack} item={item}/>)}
       </div>}
     </section>}
 
@@ -315,7 +296,7 @@ export default function UrgentSafety({project, initialTab}: {project: string; in
       <LockHint compact
         title="Quyền thiết lập biện pháp & xác nhận cảnh báo hiện trường"
         reason="Theo quy trình an toàn BE, PM lập biện pháp an toàn tạm thời và Đội sửa chữa (Repair Crew) xác nhận lắp đặt / cảnh báo tại hiện trường."
-        solution="Giám sát viên theo dõi toàn bộ nghĩa vụ an toàn tạm thời của các hạng mục sửa chữa tiêu chuẩn tại bảng này và đôn đốc qua mục Tiếp nhận & Quá hạn SLA."
+        solution="Theo dõi các nghĩa vụ tại đây và dùng tab Quá hạn để đôn đốc xử lý."
       />
       <ResourceState state={safetyState} loading="Đang rà soát nghĩa vụ an toàn tạm thời của các hạng mục…"/>
       {safetyState.data && !safetyState.data.length && <EmptyState title="Không có nghĩa vụ an toàn tạm thời nào đang mở.">
@@ -348,51 +329,51 @@ export default function UrgentSafety({project, initialTab}: {project: string; in
       </div>}
     </section>}
 
-    {tab === 'duties' && <div className="stack">
-      <section className="panel stack">
-        <h2><UserCheck size={17} aria-hidden="true"/>Yêu cầu tiếp nhận xử lý (Business Duty)</h2>
+    {tab === 'receiving' && <section className="panel stack">
+        <h2>Yêu cầu chờ tiếp nhận</h2>
         <ResourceState state={receivingState} loading="Đang tải danh sách yêu cầu tiếp nhận…"/>
         {receivingState.data && !receivingList.length && <EmptyState title="Không có yêu cầu tiếp nhận xử lý nào đang chờ.">
-          Các yêu cầu leo thang (ReviewBreach / SupervisorEscalation) sẽ xuất hiện tại đây để Giám sát viên xác nhận tiếp nhận hoặc chỉ định người xử lý.
+          Yêu cầu cần Giám sát viên xác nhận tiếp nhận hoặc chỉ định người xử lý sẽ xuất hiện tại đây.
         </EmptyState>}
         {receivingList.length > 0 && <div className="urgentCardList">
-          {receivingList.map(req => <article key={req.id} className="urgentItemCard">
+            {receivingList.map(req => <article key={req.id} className="urgentItemCard">
             <div className="urgentItemTop">
               <div className="urgentMeta">
                 <strong>Yêu cầu tiếp nhận</strong>
                 <ShortId value={req.id} label="mã yêu cầu" compact/>
-                {req.kind && <StatusPill tone="wait">{statusLabel(req.kind)}</StatusPill>}
-                {req.acknowledgmentId ? <StatusPill tone="ok">Đã xác nhận tiếp nhận</StatusPill> : <StatusPill tone="issue">Chờ tiếp nhận</StatusPill>}
-                {req.dueAtUtc && <span>Hạn: <b>{formatDateTime(req.dueAtUtc)}</b></span>}
+                {req.kind && <StatusPill tone="neutral">{clockKindLabel(req.kind)}</StatusPill>}
+                <StatusPill tone="wait">Chờ tiếp nhận</StatusPill>
+                {(req.currentDueAt || req.dueAtUtc) && <span>Hạn: <b>{formatDateTime(req.currentDueAt || req.dueAtUtc)}</b></span>}
               </div>
-              {!req.acknowledgmentId && (capabilities.manageUrgentDuties ? <button type="button"
+              {req.responsibleRole === 'Supervisor' && req.responsibleActorId === userId && capabilities.manageUrgentDuties ? <button type="button"
                 disabled={busyId === 'ack-' + req.id} onClick={() => void ackReceiving(req)}>
                 <CheckCircle2 size={14} aria-hidden="true"/>Xác nhận tiếp nhận
-              </button> : <LockHint compact
-                title="Xác nhận tiếp nhận đang khóa"
-                reason="Phiên hiện tại ở chế độ chỉ đọc."
-                solution="Mở chế độ cho phép ghi để xác nhận tiếp nhận."
-              />)}
+              </button> : <p className="urgentReceivingHint">{req.kind === 'CrewSupplement'
+                ? 'Yêu cầu này do Đội sửa chữa tiếp nhận.'
+                : req.responsibleActorId === userId ? 'Phiên hiện tại chỉ cho phép xem yêu cầu.' : 'Người được phân công xác nhận tiếp nhận yêu cầu.'}</p>}
             </div>
-            {capabilities.manageUrgentDuties && <div className="urgentInlineForm">
-              <select value={appointAssignee[req.id] ?? ''}
-                onChange={e => setAppointAssignee(prev => ({...prev, [req.id]: e.target.value}))}>
-                <option value="">— Chỉ định Giám sát / người phụ trách —</option>
-                {supervisors.map(u => <option key={u.id} value={u.id}>{u.displayName || u.fullName || u.email || u.id.slice(0, 8)}</option>)}
-              </select>
-              <input value={appointReason[req.id] ?? ''}
+            {canAppoint && acceptsSupervisorAppointment(req) && <>
+              <ResourceState state={supervisorsState} loading="Đang tải danh sách Giám sát viên…"/>
+              {supervisors.length > 0 && <div className="urgentInlineForm">
+              <input aria-label="Lý do chỉ định" value={appointReason[req.id] ?? ''}
                 onChange={e => setAppointReason(prev => ({...prev, [req.id]: e.target.value}))}
                 placeholder="Lý do chỉ định phụ trách…"/>
+              <select aria-label="Người được chỉ định" value={appointAssignee[req.id] ?? ''}
+                onChange={e => setAppointAssignee(prev => ({...prev, [req.id]: e.target.value}))}>
+                <option value="">Chọn Giám sát viên</option>
+                {supervisors.map(u => <option key={u.userId} value={u.userId}>{u.displayName}</option>)}
+              </select>
               <button type="button" className="secondary" disabled={busyId === 'app-' + req.id}
                 onClick={() => void appointReceiving(req)}>
                 <ShieldCheck size={14} aria-hidden="true"/>Chỉ định xử lý
               </button>
-            </div>}
+              </div>}
+              {supervisorsState.data?.length === 0 && <p className="urgentReceivingHint">Chưa có Giám sát viên đang hoạt động để chỉ định.</p>}
+            </>}
           </article>)}
         </div>}
-      </section>
+    </section>}
 
-      <Duties project={project}/>
-    </div>}
+    <div hidden={tab !== 'overdue'}><DutyList model={overdue}/></div>
   </section>;
 }

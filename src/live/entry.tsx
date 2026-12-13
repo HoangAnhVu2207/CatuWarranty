@@ -1,17 +1,22 @@
-import {useState,useEffect,type FormEvent} from 'react';
+import {lazy,Suspense,useState,useEffect,type FormEvent} from 'react';
 import {createRoot} from 'react-dom/client';
 import {session,login,logout,changeOwnPassword,type User} from './core/session';
 import {ApiError,errorText} from './core/http';
 import '@/styles/shadcn.css';
 import '@/components/arc/foundation.css';
 import '../shell.scss';
+import '@/styles/typography.scss';
 import {initTheme} from './core/theme';
 import './live.scss';
 import Workspace from './shell/Workspace/Workspace';
-import {clearAgenda} from './Agenda/Agenda';
+import {LoadingState} from './shared/ResourceState/ResourceState';
+import {replaceHashIfNeeded} from './pm/pmNavigation';
+
 import {SupervisorLogin,SupervisorPasswordChange} from './shell/SupervisorLogin/SupervisorLogin';
 import {loadPreviewConfig,PreviewConfigContext,readOnlyPreview} from './core/preview';
 import {useResource} from './core/resource';
+
+const PmWorkspace = lazy(() => import('./pm/PmWorkspace'));
 
 function signInMessage(error: unknown) {
   if (error instanceof ApiError) {
@@ -36,21 +41,43 @@ function Supervisor(){
   const [changingPassword, setChangingPassword] = useState(false);
   const [notice, setNotice] = useState('');
   const preview = useResource('preview-config',loadPreviewConfig);
-  useEffect(()=>{session().then(setUser).catch(e=>{if(!(e instanceof ApiError && e.status===401))setError(signInMessage(e));}).finally(()=>setLoading(false));},[]);
+  function acceptUser(nextUser: User) {
+    if (!nextUser.mustChangePassword) {
+      replaceHashIfNeeded(nextUser.role);
+    }
+    setUser(nextUser);
+  }
+  useEffect(()=>{session().then(acceptUser).catch(e=>{if(!(e instanceof ApiError && e.status===401))setError(signInMessage(e));}).finally(()=>setLoading(false));},[]);
+  useEffect(() => {
+    if (!user || user.mustChangePassword) return;
+    const guardNamespace = () => {
+      replaceHashIfNeeded(user.role);
+    };
+    window.addEventListener('popstate', guardNamespace, true);
+    window.addEventListener('hashchange', guardNamespace, true);
+    return () => {
+      window.removeEventListener('popstate', guardNamespace, true);
+      window.removeEventListener('hashchange', guardNamespace, true);
+    };
+  }, [user?.id, user?.role, user?.mustChangePassword]);
   async function signIn(event:FormEvent<HTMLFormElement>){
     event.preventDefault();const form=new FormData(event.currentTarget);setError('');setNotice('');setSigningIn(true);
-    try{setUser(await login(String(form.get('email')).trim(),String(form.get('password'))));}
+    try{acceptUser(await login(String(form.get('email')).trim(),String(form.get('password'))));}
     catch(e){setError(signInMessage(e));}finally{setSigningIn(false);}
   }
   function clearSession() {
-    clearAgenda();
     localStorage.removeItem('rg-last-view');
     setUser(null);
     setError('');
+    setNotice('');
   }
   async function signOut() {
     setSigningOut(true);
     setError('');
+    if (user?.role === 'PM') {
+      // Allow React to unmount PmWorkspace and run AbortController cleanups before revoking the session.
+      await new Promise(resolve => window.setTimeout(resolve, 0));
+    }
     try {
       await logout();
     } catch (error) {
@@ -90,9 +117,23 @@ function Supervisor(){
   if(user.mustChangePassword)return <SupervisorPasswordChange loading={!preview.data && !preview.error}
     enabled={config.capabilities.changeOwnPassword === true} changing={changingPassword} signingOut={signingOut}
     error={error} onSubmit={changePassword} onSignOut={signOut}/>;
+  const principalKey = `${user.id}:${user.role}`;
+  if (user.role === 'PM') {
+    if (signingOut) {
+      return <PreviewConfigContext.Provider value={config}>
+        <div className="supRouteLoading"><LoadingState label="Đang đăng xuất…"/></div>
+      </PreviewConfigContext.Provider>;
+    }
+    return <PreviewConfigContext.Provider value={config}>
+      <Suspense fallback={<div className="supRouteLoading"><LoadingState label="Đang mở không gian Quản lý dự án…"/></div>}>
+        <PmWorkspace key={principalKey} userId={user.id} displayName={user.displayName} signOut={signOut} error={error}/>
+      </Suspense>
+    </PreviewConfigContext.Provider>;
+  }
   return <PreviewConfigContext.Provider value={config}>
-    <Workspace displayName={user.displayName} signOut={signOut} error={error}/>
+    <Workspace key={principalKey} userId={user.id} displayName={user.displayName} signOut={signOut} error={error}/>
   </PreviewConfigContext.Provider>;
 }
+document.documentElement.dataset.app = 'supervisor';
 initTheme();
 createRoot(document.getElementById('root')!).render(<Supervisor/>);

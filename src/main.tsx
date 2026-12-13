@@ -9,6 +9,7 @@ import { dossiers, events } from './calendar/activities';
 import Review from './reviews/Review';
 import Media from './media/Media';
 import './shell.scss';
+import './styles/typography.scss';
 
 const Geometry = lazy(() => import('./geometry/Geometry'));
 const sections = [

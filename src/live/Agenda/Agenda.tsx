@@ -1,8 +1,9 @@
-import {useMemo, useRef, useState} from 'react';
+import {useEffect, useMemo, useRef, useState} from 'react';
 import {
-  ArrowDown,
+  AlertTriangle,
   ArrowRight,
   CalendarDays,
+  CalendarRange,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -11,7 +12,6 @@ import {
   ExternalLink,
   List,
   Plane,
-  Plus,
   RefreshCw,
   Route,
   Ruler,
@@ -26,9 +26,10 @@ import {Popover, PopoverContent, PopoverTrigger} from '@/components/ui/popover';
 import {Separator} from '@/components/ui/separator';
 import {MiniCalendar} from '@/components/ui/mini-calendar';
 import {cn} from '@/lib/utils';
-import {fields, plans, surveys, schedule, monday, day, weekDate, taskLabel, projectRoot} from '../core/schedule';
+import {fields, plans, surveys, schedule, day, weekDate, taskLabel, projectRoot} from '../core/schedule';
 type ScheduleEvent = ReturnType<typeof schedule>[number];
 import {useResource} from '../core/resource';
+import {scrollToTarget} from '../core/scrollToTarget';
 import {ApiError, request} from '../core/http';
 import {normalRepairs, repairItemHref, repairStatus, supervisorDecision} from '../Repairs/repairs.api';
 import {EmptyState, ResourceState} from '../shared/ResourceState/ResourceState';
@@ -36,18 +37,81 @@ import {DeadlinePill, StatusPill} from '../shared/RecordMeta/RecordMeta';
 import {SurfaceGalleryStrip} from '../shared/SurfaceGalleryStrip/SurfaceGalleryStrip';
 import {deadlineMeta, formatDateTime, statusLabel} from '../core/labels';
 import {workspaceHref} from '../core/navigation';
-import {usePreviewConfig} from '../core/preview';
+import './AgendaInteractive.scss';
 
-type Settings = {week: number; mode: 'week' | 'list'};
 type CalendarKind = 'survey' | 'field' | 'plan';
+const ALL_KINDS: CalendarKind[] = ['survey', 'field', 'plan'];
+type AgendaState = {
+  selectedDate: number;
+  mode: 'week' | 'list';
+  visibleKinds: Record<CalendarKind, boolean>;
+  onlyOverdue: boolean;
+};
 
-const saved = new Map<string, Settings>();
 const vnOffset = 7 * 3600000;
 const dateLabel = new Intl.DateTimeFormat('vi-VN', {day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC'});
 const monthYearLabel = new Intl.DateTimeFormat('vi-VN', {month: 'long', year: 'numeric', timeZone: 'UTC'});
 
-export function clearAgenda() {
-  saved.clear();
+function todayStampVn(): number {
+  return Math.floor((Date.now() + vnOffset) / day) * day;
+}
+
+function mondayOf(stamp: number): number {
+  const d = new Date(stamp);
+  const dow = (d.getUTCDay() + 6) % 7;
+  return stamp - dow * day;
+}
+
+function formatIsoDay(stamp: number): string {
+  return new Date(stamp).toISOString().slice(0, 10);
+}
+
+function parseIsoDay(raw: string | null): number | null {
+  if (!raw || !/^\d{4}-\d{2}-\d{2}$/.test(raw)) return null;
+  const [y, m, d] = raw.split('-').map(Number);
+  const stamp = Date.UTC(y, m - 1, d);
+  const check = new Date(stamp);
+  if (check.getUTCFullYear() !== y || check.getUTCMonth() !== m - 1 || check.getUTCDate() !== d) return null;
+  return stamp;
+}
+
+function readAgendaQuery(queryString: string, today: number): AgendaState {
+  const params = new URLSearchParams(queryString);
+  const selectedDate = parseIsoDay(params.get('date')) ?? today;
+  const mode: 'week' | 'list' = params.get('mode') === 'list' ? 'list' : 'week';
+  const rawKinds = params.get('kinds');
+  const visibleKinds: Record<CalendarKind, boolean> = {survey: true, field: true, plan: true};
+  if (rawKinds !== null) {
+    const enabled = new Set(rawKinds === 'none' ? [] : rawKinds.split(',').filter(Boolean));
+    for (const k of ALL_KINDS) visibleKinds[k] = enabled.has(k);
+  }
+  const onlyOverdue = params.get('overdue') === '1';
+  return {selectedDate, mode, visibleKinds, onlyOverdue};
+}
+
+function buildAgendaQuery(state: AgendaState, today: number): string {
+  const params = new URLSearchParams();
+  if (state.selectedDate !== today) params.set('date', formatIsoDay(state.selectedDate));
+  if (state.mode !== 'week') params.set('mode', state.mode);
+  const enabled = ALL_KINDS.filter(k => state.visibleKinds[k]);
+  if (enabled.length !== ALL_KINDS.length) {
+    params.set('kinds', enabled.length ? enabled.join(',') : 'none');
+  }
+  if (state.onlyOverdue) params.set('overdue', '1');
+  return params.toString();
+}
+
+function eventDayStamp(at: string): number {
+  const ms = Date.parse(at);
+  return Number.isFinite(ms) ? Math.floor((ms + vnOffset) / day) * day : NaN;
+}
+
+/** Chỉ đánh dấu quá hạn theo hạn nộp thực tế (`dueAt`) hoặc trạng thái `OVERDUE`, không suy từ giờ bay đã qua. */
+function isOverdueEvent(event: ScheduleEvent): boolean {
+  const code = event.status?.toUpperCase() ?? '';
+  if (code === 'OVERDUE') return true;
+  if (!event.dueAt) return false;
+  return deadlineMeta(event.dueAt, event.status)?.tone === 'overdue';
 }
 
 function taskStatusView(status?: string): {text: string; tone: 'neutral' | 'ok' | 'wait' | 'issue'} {
@@ -63,7 +127,7 @@ function taskStatusView(status?: string): {text: string; tone: 'neutral' | 'ok' 
 
 function eventVisualTone(event: ScheduleEvent) {
   const code = event.status?.toUpperCase() ?? '';
-  const meta = deadlineMeta(event.at, event.status);
+  const dueMeta = event.dueAt ? deadlineMeta(event.dueAt, event.status) : undefined;
   if (code === 'CANCELLED' || code === 'CANCELED') {
     return {
       pill: 'border-l-stone-400 bg-stone-100/90 text-stone-600 dark:bg-stone-800/70 dark:text-stone-400',
@@ -72,7 +136,7 @@ function eventVisualTone(event: ScheduleEvent) {
       kindName: kindLabel(event.kind),
     };
   }
-  if (meta?.tone === 'overdue' || code === 'OVERDUE' || code === 'FAILED' || code === 'REJECTED') {
+  if (dueMeta?.tone === 'overdue' || code === 'OVERDUE' || code === 'FAILED' || code === 'REJECTED') {
     return {
       pill: 'border-l-red-600 bg-red-50/95 text-red-900 dark:bg-red-950/55 dark:text-red-200',
       dot: 'bg-red-600',
@@ -80,7 +144,7 @@ function eventVisualTone(event: ScheduleEvent) {
       kindName: kindLabel(event.kind),
     };
   }
-  if (meta?.tone === 'done' || code === 'COMPLETED' || code === 'CONFIRMED' || code === 'PASSED') {
+  if (dueMeta?.tone === 'done' || code === 'COMPLETED' || code === 'CONFIRMED' || code === 'PASSED') {
     return {
       pill: 'border-l-emerald-600 bg-emerald-50/90 text-emerald-950 dark:bg-emerald-950/50 dark:text-emerald-200',
       dot: 'bg-emerald-600',
@@ -96,7 +160,7 @@ function eventVisualTone(event: ScheduleEvent) {
       kindName: kindLabel(event.kind),
     };
   }
-  if (String(event.kind) === 'plan') {
+  if (event.kind === 'plan') {
     return {
       pill: 'border-l-teal-600 bg-teal-50/90 text-teal-950 dark:bg-teal-950/45 dark:text-teal-200',
       dot: 'bg-teal-600',
@@ -118,7 +182,7 @@ function kindLabel(kind: string): string {
   return 'Kế hoạch bay';
 }
 
-function EventPeekCard({event, compact}: {event: ScheduleEvent; compact?: boolean}) {
+function EventPeekCard({event, projectName, compact}: {event: ScheduleEvent; projectName: string; compact?: boolean}) {
   const tone = eventVisualTone(event);
   const fullTime = formatDateTime(event.at);
   const hhmm = fullTime.split(' ')[1] ?? '';
@@ -130,51 +194,41 @@ function EventPeekCard({event, compact}: {event: ScheduleEvent; compact?: boolea
         <button
           type="button"
           className={cn(
-            'group w-full cursor-pointer rounded-lg border border-transparent border-l-[3px] px-2 py-1.5 text-left transition-all duration-150 hover:-translate-y-[1px] hover:border-border/80 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            'agendaEventCard group w-full min-w-0 cursor-pointer rounded-lg border border-current/15 border-l-[3px] py-1.5 text-left transition-colors duration-150 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
             tone.pill,
-            compact ? 'flex items-center justify-between gap-2 px-3 py-2' : 'grid gap-0.5',
+            compact ? 'flex flex-wrap items-center justify-between gap-2 px-3 py-2' : 'grid grid-cols-[minmax(0,1fr)] gap-0.5 px-1.5',
           )}
         >
           {compact ? (
             <>
-              <div className="flex min-w-0 items-center gap-2.5">
-                <span className="shrink-0 rounded-md bg-background/80 px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums">
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
+                <time className="agendaEventHour" dateTime={event.at}>
                   {hhmm}
-                </span>
-                <span className="truncate text-[13px] font-semibold">{event.label}</span>
+                </time>
+                <span className="min-w-0 text-sm font-bold [overflow-wrap:anywhere]">{event.label}</span>
                 {event.code && (
                   <span className="shrink-0 rounded bg-foreground/8 px-1.5 py-0.5 font-mono text-[11px] font-semibold">
                     #{event.code}
                   </span>
                 )}
               </div>
-              {st && <span className="shrink-0 text-[11.5px] font-medium opacity-85">{st.text}</span>}
+              {st && <span className="text-xs font-semibold [overflow-wrap:anywhere]">{st.text}</span>}
             </>
           ) : (
             <>
-              <div className="flex items-center justify-between gap-1">
-                <time
-                  dateTime={event.at}
-                  className="rounded bg-background/75 px-1.5 py-0.5 font-mono text-[10.5px] font-bold tabular-nums"
-                >
-                  {hhmm}
-                </time>
-                {event.code && (
-                  <span className="font-mono text-[10px] font-semibold opacity-75">#{event.code}</span>
-                )}
-              </div>
-              <span className="line-clamp-2 text-[12px] font-semibold leading-snug">{event.label}</span>
-              {st && <span className="truncate text-[10.5px] opacity-80">{st.text}</span>}
+              <time className="agendaEventHour" dateTime={event.at}>{hhmm}</time>
+              <span className="text-xs font-bold leading-snug [overflow-wrap:anywhere]">{event.label}</span>
+              {st && <span className="text-[11px] font-medium [overflow-wrap:anywhere]">{st.text}</span>}
             </>
           )}
         </button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-80 p-0 overflow-hidden">
+      <PopoverContent aria-modal={false} align="start" className="w-[min(20rem,calc(100vw-2rem))] overflow-hidden p-0">
         <div className="flex items-start gap-3 border-b border-border bg-muted/50 px-4 py-3.5">
           <span className={cn('mt-1.5 h-3 w-3 shrink-0 rounded-full', tone.dot)} aria-hidden="true" />
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+              <span className="text-xs font-semibold text-muted-foreground">
                 {tone.kindName}
               </span>
               {event.code && (
@@ -183,15 +237,23 @@ function EventPeekCard({event, compact}: {event: ScheduleEvent; compact?: boolea
                 </Badge>
               )}
             </div>
-            <h4 className="mt-1 text-sm font-bold leading-snug text-foreground">{event.label}</h4>
+            <h4 className="mt-1 text-base font-bold leading-snug text-foreground [overflow-wrap:anywhere]">{event.label}</h4>
+            <p className="mt-1 text-xs font-medium text-muted-foreground [overflow-wrap:anywhere]">{projectName}</p>
           </div>
         </div>
         <div className="grid gap-3 p-4 text-xs">
-          <div className="flex items-center gap-2 text-muted-foreground">
-            <Clock3 className="h-3.5 w-3.5 shrink-0 text-primary" />
-            <span className="font-medium tabular-nums text-foreground">{fullTime}</span>
-            <span>(Giờ VN)</span>
+          <div className="flex flex-wrap items-center gap-2 text-muted-foreground">
+            <Clock3 className="h-4 w-4 shrink-0 text-primary" />
+            <time className="agendaEventHour" dateTime={event.at}>{hhmm}</time>
+            <span className="font-medium text-foreground">{fullTime.split(' ')[0]}</span>
+            <span>Giờ Việt Nam</span>
           </div>
+          {event.dueAt && event.dueAt !== event.at && (
+            <div className="flex items-center justify-between gap-2 text-muted-foreground">
+              <span>Hạn nộp</span>
+              <span className="font-medium tabular-nums text-foreground">{formatDateTime(event.dueAt)}</span>
+            </div>
+          )}
           {st && (
             <div className="flex items-center justify-between gap-2">
               <span className="text-muted-foreground">Trạng thái</span>
@@ -201,7 +263,7 @@ function EventPeekCard({event, compact}: {event: ScheduleEvent; compact?: boolea
           <Separator />
           <div className="flex items-center justify-end gap-2">
             <Button asChild size="sm" className="w-full">
-              <a href={event.href}>
+              <a href={event.href} className="agendaEventDetail">
                 Mở hồ sơ chi tiết
                 <ExternalLink className="h-3.5 w-3.5" />
               </a>
@@ -213,17 +275,28 @@ function EventPeekCard({event, compact}: {event: ScheduleEvent; compact?: boolea
   );
 }
 
-export default function Agenda({project}: {project: string}) {
-  const {capabilities} = usePreviewConfig();
-  const [settings, setSettings] = useState<Settings>(() => saved.get(project) ?? {week: monday(), mode: 'week'});
+export default function Agenda({
+  project,
+  projectName,
+  queryString,
+  onQueryChange,
+}: {
+  project: string;
+  projectName: string;
+  queryString: string;
+  onQueryChange: (query: string) => void;
+}) {
+  const today = todayStampVn();
+  const state = useMemo(() => readAgendaQuery(queryString, today), [queryString, today]);
+  const {selectedDate, mode, visibleKinds, onlyOverdue} = state;
+  const week = mondayOf(selectedDate);
+  const weekEnd = week + 7 * day;
+
+  const [datePickerOpen, setDatePickerOpen] = useState(false);
   const [refresh, setRefresh] = useState(0);
-  const [visibleKinds, setVisibleKinds] = useState<Record<CalendarKind, boolean>>({
-    survey: true,
-    field: true,
-    plan: true,
-  });
   const queue = useRef<HTMLHeadingElement>(null);
-  const {week, mode} = settings;
+  const cancelJump = useRef<(() => void) | null>(null);
+  useEffect(() => () => { cancelJump.current?.(); }, []);
   const key = project + '/' + refresh;
 
   const flightPlans = useResource('plans' + key, signal => plans(project, signal));
@@ -244,70 +317,189 @@ export default function Agenda({project}: {project: string}) {
     [project, flightPlans.data, surveyTasks.data, fieldTasks.data],
   );
 
-  const filteredEvents = useMemo(
-    () => allEvents.filter(e => visibleKinds[(e.kind as CalendarKind) ?? 'survey'] !== false),
+  const scheduleByKind = {plan: flightPlans, survey: surveyTasks, field: fieldTasks};
+  const scheduleError = Boolean(flightPlans.error || surveyTasks.error || fieldTasks.error);
+  const allScheduleLoaded = Boolean(flightPlans.data && surveyTasks.data && fieldTasks.data) && !scheduleError;
+  const scheduleLoading = !allScheduleLoaded && !scheduleError;
+
+  const visibleEvents = useMemo(
+    () => allEvents.filter(e => visibleKinds[e.kind] !== false),
     [allEvents, visibleKinds],
+  );
+
+  const projectOverdueEvents = useMemo(
+    () => allEvents.filter(isOverdueEvent),
+    [allEvents],
+  );
+
+  const visibleOverdueEvents = useMemo(
+    () => visibleEvents.filter(isOverdueEvent),
+    [visibleEvents],
   );
 
   const eventDayStamps = useMemo(() => {
     const set = new Set<number>();
-    for (const e of filteredEvents) {
-      const ms = Date.parse(e.at);
-      if (Number.isFinite(ms)) set.add(Math.floor((ms + vnOffset) / day) * day);
+    const source = onlyOverdue ? visibleOverdueEvents : visibleEvents;
+    for (const e of source) {
+      const stamp = eventDayStamp(e.at);
+      if (Number.isFinite(stamp)) set.add(stamp);
     }
     return set;
-  }, [filteredEvents]);
+  }, [onlyOverdue, visibleEvents, visibleOverdueEvents]);
 
   const days = Array.from({length: 7}, (_, index) => {
     const stamp = week + index * day;
     return {
       stamp,
-      rows: filteredEvents.filter(event => Math.floor((Date.parse(event.at) + vnOffset) / day) === stamp / day),
+      rows: visibleEvents.filter(event => eventDayStamp(event.at) === stamp),
     };
   });
 
-  const eventCount = days.reduce((total, entry) => total + entry.rows.length, 0);
-  const overdueCount = days.reduce(
-    (total, entry) =>
-      total +
-      entry.rows.filter(e => {
-        const m = deadlineMeta(e.at, e.status);
-        return m?.tone === 'overdue' || e.status?.toUpperCase() === 'OVERDUE';
-      }).length,
-    0,
+  const overdueDays = useMemo(() => {
+    const grouped = new Map<number, ScheduleEvent[]>();
+    for (const ev of visibleOverdueEvents) {
+      const stamp = eventDayStamp(ev.dueAt ?? ev.at);
+      if (!Number.isFinite(stamp)) continue;
+      const list = grouped.get(stamp) ?? [];
+      list.push(ev);
+      grouped.set(stamp, list);
+    }
+    return [...grouped.entries()].sort((a, b) => a[0] - b[0]).map(([stamp, rows]) => ({stamp, rows}));
+  }, [visibleOverdueEvents]);
+
+  const eventCount = onlyOverdue
+    ? visibleOverdueEvents.length
+    : days.reduce((total, entry) => total + entry.rows.length, 0);
+
+  const todayCount = useMemo(
+    () => allEvents.filter(e => eventDayStamp(e.at) === today).length,
+    [allEvents, today],
   );
-  const allScheduleLoaded = Boolean(flightPlans.data && surveyTasks.data && fieldTasks.data);
-  const waitingRepairs = repairs.data?.filter(({item}) => supervisorDecision(item.state));
-  const waitingRoute = route.data?.status.toUpperCase() === 'SUBMITTED';
-  const waitingCount =
-    route.data !== undefined && waitingRepairs ? Number(waitingRoute) + waitingRepairs.length : undefined;
-  const today = Math.floor((Date.now() + vnOffset) / day) * day;
-
-  function update(value: Partial<Settings>) {
-    const updated = {...settings, ...value};
-    saved.set(project, updated);
-    setSettings(updated);
-  }
-
-  function toggleKind(kind: CalendarKind) {
-    setVisibleKinds(prev => ({...prev, [kind]: !prev[kind]}));
-  }
-
-  const monthHeadingRaw = monthYearLabel.format(week + 3 * day);
-  const monthHeading = monthHeadingRaw.charAt(0).toUpperCase() + monthHeadingRaw.slice(1);
 
   const kindCounts = useMemo(() => {
     const counts: Record<CalendarKind, number> = {survey: 0, field: 0, plan: 0};
     for (const e of allEvents) {
-      const k = (e.kind as CalendarKind) ?? 'survey';
-      if (k in counts) counts[k] += 1;
+      if (onlyOverdue) {
+        if (!isOverdueEvent(e)) continue;
+      } else {
+        const stamp = eventDayStamp(e.at);
+        if (!Number.isFinite(stamp) || stamp < week || stamp >= weekEnd) continue;
+      }
+      counts[e.kind] += 1;
     }
     return counts;
-  }, [allEvents]);
+  }, [allEvents, week, weekEnd, onlyOverdue]);
+
+  const waitingRepairs = repairs.data?.filter(({item}) => supervisorDecision(item.state));
+  const waitingRoute = route.data?.status.toUpperCase() === 'SUBMITTED';
+  const approvalsError = Boolean(route.error || repairs.error);
+  const approvalsReady = route.data !== undefined && Boolean(waitingRepairs) && !approvalsError;
+  const approvalsLoading = !approvalsReady && !approvalsError;
+  const waitingCount = approvalsReady ? Number(waitingRoute) + waitingRepairs!.length : undefined;
+
+  function update(changes: Partial<AgendaState>) {
+    const next: AgendaState = {...state, ...changes};
+    onQueryChange(buildAgendaQuery(next, today));
+  }
+
+  function toggleKind(kind: CalendarKind) {
+    update({visibleKinds: {...visibleKinds, [kind]: !visibleKinds[kind]}});
+  }
+
+  function jumpToToday() {
+    update({selectedDate: today, onlyOverdue: false});
+  }
+
+  function toggleOverdueFocus() {
+    update({onlyOverdue: !onlyOverdue});
+  }
+
+  const monthHeadingRaw = monthYearLabel.format(selectedDate);
+  const monthHeading = monthHeadingRaw.charAt(0).toUpperCase() + monthHeadingRaw.slice(1);
 
   return (
-    <div className="flex flex-col gap-5">
-      {/* Google Calendar-inspired Top Action Bar */}
+    <div className="flex flex-col gap-4">
+      {/* First-viewport Priority Strip: Việc hôm nay · Quá hạn (dự án) · Cần duyệt */}
+      <div className="agendaPriorityStrip" aria-label="Ưu tiên trong ngày">
+        <button
+          type="button"
+          className="agendaPriorityCard"
+          aria-pressed={!onlyOverdue && selectedDate === today}
+          onClick={jumpToToday}
+        >
+          <div className="agendaPriorityMeta">
+            <span>Việc hôm nay</span>
+            <strong>{allScheduleLoaded ? todayCount : '—'}</strong>
+            <small>
+              {scheduleLoading
+                ? 'Đang tải lịch…'
+                : scheduleError
+                  ? 'Chưa tải được lịch'
+                  : todayCount > 0
+                    ? `Ngày ${dateLabel.format(today)}`
+                    : 'Không có việc hôm nay'}
+            </small>
+          </div>
+          <span className="agendaPriorityIcon" aria-hidden="true">
+            <CalendarDays size={18} />
+          </span>
+        </button>
+
+        <button
+          type="button"
+          className={cn('agendaPriorityCard', allScheduleLoaded && projectOverdueEvents.length > 0 && 'isIssue')}
+          aria-pressed={onlyOverdue}
+          onClick={toggleOverdueFocus}
+        >
+          <div className="agendaPriorityMeta">
+            <span>Quá hạn (dự án)</span>
+            <strong>{allScheduleLoaded ? projectOverdueEvents.length : '—'}</strong>
+            <small>
+              {scheduleLoading
+                ? 'Đang kiểm tra hạn…'
+                : scheduleError
+                  ? 'Chưa tải được lịch'
+                  : onlyOverdue
+                    ? visibleOverdueEvents.length < projectOverdueEvents.length
+                      ? `Đang hiện ${visibleOverdueEvents.length}/${projectOverdueEvents.length} mục theo bộ lọc`
+                      : 'Đang lọc mục quá hạn'
+                    : projectOverdueEvents.length > 0
+                      ? 'Bấm để xem mục quá hạn'
+                      : 'Không có mục quá hạn'}
+            </small>
+          </div>
+          <span className="agendaPriorityIcon" aria-hidden="true">
+            <AlertTriangle size={18} />
+          </span>
+        </button>
+
+        <button
+          type="button"
+          className="agendaPriorityCard"
+          onClick={() => {
+            cancelJump.current = scrollToTarget(queue.current);
+          }}
+        >
+          <div className="agendaPriorityMeta">
+            <span>Cần duyệt</span>
+            <strong>{approvalsReady ? waitingCount : '—'}</strong>
+            <small>
+              {approvalsLoading
+                ? 'Đang tải hàng đợi…'
+                : approvalsError
+                  ? 'Chưa tải được hàng đợi'
+                  : waitingCount && waitingCount > 0
+                    ? 'Hồ sơ chờ Giám sát xử lý'
+                    : 'Không có hồ sơ chờ'}
+            </small>
+          </div>
+          <span className="agendaPriorityIcon" aria-hidden="true">
+            <ClipboardCheck size={18} />
+          </span>
+        </button>
+      </div>
+
+      {/* Calendar Top Action Bar with Chọn ngày Popover */}
       <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card px-4 py-3 shadow-2xs">
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-2.5">
@@ -321,14 +513,18 @@ export default function Agenda({project}: {project: string}) {
                   <Clock3 className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
                   Giờ Việt Nam
                 </span>
-                {allScheduleLoaded && (
-                  <>
-                    <span aria-hidden="true">·</span>
-                    <span data-testid="agenda-week-count" className="font-semibold text-foreground">
-                      {eventCount} hoạt động trong tuần
-                    </span>
-                  </>
-                )}
+                <span aria-hidden="true">·</span>
+                <span data-testid="agenda-week-count" className="font-semibold text-foreground">
+                  {allScheduleLoaded
+                    ? onlyOverdue
+                      ? visibleOverdueEvents.length < projectOverdueEvents.length
+                        ? `${eventCount}/${projectOverdueEvents.length} mục quá hạn theo bộ lọc`
+                        : `${eventCount} mục quá hạn trong dự án`
+                      : `${eventCount} hoạt động trong tuần`
+                    : scheduleError
+                      ? 'Chưa tải được lịch tuần'
+                      : 'Đang tải lịch tuần…'}
+                </span>
               </p>
             </div>
           </div>
@@ -336,15 +532,38 @@ export default function Agenda({project}: {project: string}) {
           <Separator orientation="vertical" className="hidden h-8 sm:block" />
 
           <div className="flex flex-wrap items-center gap-1.5">
-            <Button variant="outline" size="sm" onClick={() => update({week: monday()})}>
+            <Button variant="outline" size="sm" onClick={jumpToToday}>
               Hôm nay
             </Button>
+
+            <Popover open={datePickerOpen} onOpenChange={setDatePickerOpen}>
+              <PopoverTrigger asChild>
+                <Button variant="outline" size="sm" aria-expanded={datePickerOpen} aria-haspopup="dialog">
+                  <CalendarRange className="h-4 w-4 text-primary" aria-hidden="true" />
+                  Chọn ngày
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent align="start" className="w-72 p-3" aria-label="Chọn ngày trên lịch tháng">
+                <MiniCalendar
+                  className="agendaMiniCalendar"
+                  activeWeekStart={week}
+                  todayStamp={today}
+                  selectedDateStamp={selectedDate}
+                  eventDayStamps={eventDayStamps}
+                  onSelectDate={dayStamp => {
+                    update({selectedDate: dayStamp, onlyOverdue: false});
+                    setDatePickerOpen(false);
+                  }}
+                />
+              </PopoverContent>
+            </Popover>
+
             <div className="flex items-center">
               <Button
                 variant="ghost"
                 size="icon"
                 className="h-8 w-8"
-                onClick={() => update({week: week - 7 * day})}
+                onClick={() => update({selectedDate: selectedDate - 7 * day, onlyOverdue: false})}
                 aria-label="Tuần trước"
                 title="Tuần trước"
               >
@@ -354,7 +573,7 @@ export default function Agenda({project}: {project: string}) {
                 variant="ghost"
                 size="icon"
                 className="h-8 w-8"
-                onClick={() => update({week: week + 7 * day})}
+                onClick={() => update({selectedDate: selectedDate + 7 * day, onlyOverdue: false})}
                 aria-label="Tuần sau"
                 title="Tuần sau"
               >
@@ -421,118 +640,71 @@ export default function Agenda({project}: {project: string}) {
           >
             <RefreshCw className="h-4 w-4" />
           </Button>
-
-          {capabilities.createProject && (
-            <Button asChild size="sm" className="h-9 px-3.5">
-              <a href="#/projects/new">
-                <Plus className="h-4 w-4" />
-                Tạo dự án
-              </a>
-            </Button>
-          )}
         </div>
       </header>
 
-      {/* Mobile jump to pending approvals */}
-      <div className="xl:hidden">
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => {
-            queue.current?.scrollIntoView({block: 'start'});
-            queue.current?.focus({preventScroll: true});
-          }}
-        >
-          <ArrowDown className="h-4 w-4 text-primary" />
-          Đến Cần duyệt
-          {waitingCount !== undefined && <Badge variant="terracotta">{waitingCount}</Badge>}
-        </Button>
-      </div>
-
-      {/* Main Google Calendar 3-Column Workspace */}
-      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[248px_minmax(0,1fr)_288px]">
-        {/* Left Rail: Mini Month Calendar + My Calendars Filter */}
-        <aside className="hidden flex-col gap-4 xl:flex">
-          <Card className="p-4">
-            <MiniCalendar
-              activeWeekStart={week}
-              todayStamp={today}
-              eventDayStamps={eventDayStamps}
-              onSelectWeek={mondayStamp => update({week: mondayStamp})}
-            />
-          </Card>
-
-          <Card className="p-4">
-            <h2 className="mb-3 text-xs font-bold uppercase tracking-wider text-muted-foreground">
-              Lịch của tôi
-            </h2>
-            <div className="grid gap-2">
-              {([
-                {key: 'survey', label: 'Khảo sát Drone', color: 'bg-[#c2410c] border-[#c2410c]'},
-                {key: 'field', label: 'Đo đạc hiện trường', color: 'bg-amber-600 border-amber-600'},
-                {key: 'plan', label: 'Kế hoạch bay', color: 'bg-teal-600 border-teal-600'},
-              ] as const).map(item => {
-                const active = visibleKinds[item.key];
-                return (
-                  <button
-                    key={item.key}
-                    type="button"
-                    onClick={() => toggleKind(item.key)}
-                    aria-pressed={active}
-                    className="flex w-full items-center justify-between gap-2 rounded-xl px-2 py-1.5 text-left text-xs font-medium text-foreground transition-colors hover:bg-muted"
-                  >
-                    <span className="flex items-center gap-2.5">
-                      <span
-                        className={cn(
-                          'grid h-4 w-4 place-items-center rounded border transition-colors',
-                          active ? `${item.color} text-white` : 'border-border bg-card',
-                        )}
-                      >
-                        {active && <Check className="h-3 w-3 stroke-[3]" />}
-                      </span>
-                      <span>{item.label}</span>
-                    </span>
-                    <span className="font-mono text-[11px] tabular-nums text-muted-foreground">
-                      {kindCounts[item.key]}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-
-            <Separator className="my-3.5" />
-
-            <div className="grid grid-cols-2 gap-2 text-center">
-              <div className="rounded-xl bg-muted/70 px-2.5 py-2">
-                <div className="text-lg font-bold tabular-nums text-foreground">{eventCount}</div>
-                <div className="text-[11px] font-medium text-muted-foreground">Tuần này</div>
-              </div>
-              <div className="rounded-xl bg-muted/70 px-2.5 py-2">
-                <div
+      {/* Inline Calendar Kind Filters (always accessible in first viewport) */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card px-3.5 py-2" role="region" aria-label="Bộ lọc loại lịch">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-bold text-muted-foreground">
+            {onlyOverdue ? 'Loại lịch (quá hạn trong dự án):' : 'Loại lịch (trong tuần):'}
+          </span>
+          {([
+            {key: 'survey', label: 'Khảo sát Drone', color: 'bg-[#c2410c] border-[#c2410c]'},
+            {key: 'field', label: 'Đo đạc hiện trường', color: 'bg-amber-600 border-amber-600'},
+            {key: 'plan', label: 'Kế hoạch bay', color: 'bg-teal-600 border-teal-600'},
+          ] as const).map(item => {
+            const active = visibleKinds[item.key];
+            const res = scheduleByKind[item.key];
+            const countText = res.error ? '—' : res.data ? String(kindCounts[item.key]) : '—';
+            return (
+              <button
+                key={item.key}
+                type="button"
+                onClick={() => toggleKind(item.key)}
+                aria-pressed={active}
+                className={cn(
+                  'inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold transition-colors',
+                  active
+                    ? 'border-primary/35 bg-accent/60 text-foreground'
+                    : 'border-border bg-card text-muted-foreground hover:bg-muted',
+                )}
+              >
+                <span
                   className={cn(
-                    'text-lg font-bold tabular-nums',
-                    overdueCount > 0 ? 'text-destructive' : 'text-emerald-600 dark:text-emerald-400',
+                    'grid h-3.5 w-3.5 shrink-0 place-items-center rounded border transition-colors',
+                    active ? `${item.color} text-white` : 'border-border bg-card',
                   )}
                 >
-                  {overdueCount}
-                </div>
-                <div className="text-[11px] font-medium text-muted-foreground">Quá hạn</div>
-              </div>
-            </div>
-          </Card>
-        </aside>
+                  {active && <Check className="h-2.5 w-2.5 stroke-[3]" />}
+                </span>
+                <span>{item.label}</span>
+                <span className="font-mono text-[11px] tabular-nums text-muted-foreground">{countText}</span>
+              </button>
+            );
+          })}
+        </div>
+        {onlyOverdue && (
+          <Button variant="outline" size="sm" onClick={() => update({onlyOverdue: false})}>
+            Bỏ lọc quá hạn
+          </Button>
+        )}
+      </div>
 
-        {/* Center Main Calendar Grid / Schedule */}
+      {/* Main 2-Column Workspace: Calendar Grid + Cần duyệt Companion Panel */}
+      <div className="agendaScheduleGrid grid grid-cols-1 items-start gap-4">
         <Card className="min-w-0 overflow-hidden" aria-label="Lịch giám sát theo tuần">
           {/* Mobile 7-day strip */}
-          {mode === 'week' && (
+          {!onlyOverdue && mode === 'week' && (
             <ol className="grid grid-cols-7 gap-1 border-b border-border bg-muted/40 p-2 sm:hidden" aria-label="Ngày trong tuần">
               {days.map(({stamp, rows}) => {
                 const isToday = stamp === today;
+                const isSelected = stamp === selectedDate;
                 return (
                   <li
                     key={stamp}
                     aria-current={isToday ? 'date' : undefined}
+                    data-selected-date={isSelected ? 'true' : undefined}
                     className={cn(
                       'flex flex-col items-center gap-0.5 rounded-xl py-1.5 text-[11px]',
                       isToday ? 'bg-accent text-accent-foreground' : 'text-muted-foreground',
@@ -540,10 +712,10 @@ export default function Agenda({project}: {project: string}) {
                   >
                     <span className="font-semibold">{weekDate(stamp).split(',')[0]}</span>
                     <time
-                      dateTime={new Date(stamp).toISOString().slice(0, 10)}
+                      dateTime={formatIsoDay(stamp)}
                       className={cn(
                         'grid h-7 w-7 place-items-center rounded-full text-sm font-bold tabular-nums',
-                        isToday ? 'bg-primary text-primary-foreground' : 'text-foreground',
+                        isToday ? 'bg-primary text-primary-foreground' : isSelected ? 'ring-2 ring-primary text-primary' : 'text-foreground',
                       )}
                     >
                       {new Date(stamp).getUTCDate()}
@@ -558,51 +730,82 @@ export default function Agenda({project}: {project: string}) {
             </ol>
           )}
 
-          {mode === 'week' ? (
+          {onlyOverdue ? (
+            <div className="divide-y divide-border">
+              {overdueDays.map(({stamp, rows}) => (
+                <article
+                  key={stamp}
+                  className="grid grid-cols-[92px_minmax(0,1fr)] items-start gap-3 p-3.5"
+                >
+                  <div className="flex flex-col items-center pt-0.5">
+                    <span className="text-[11px] font-bold uppercase text-destructive">
+                      {weekDate(stamp).split(',')[0]}
+                    </span>
+                    <time
+                      dateTime={formatIsoDay(stamp)}
+                      className="mt-0.5 text-xs font-bold tabular-nums text-foreground"
+                    >
+                      {dateLabel.format(stamp)}
+                    </time>
+                  </div>
+                  <div className="grid gap-2">
+                    {rows.map(event => (
+                      <EventPeekCard key={event.id} event={event} projectName={projectName} compact />
+                    ))}
+                  </div>
+                </article>
+              ))}
+            </div>
+          ) : mode === 'week' ? (
             <div className="grid grid-cols-1 divide-y divide-border sm:grid-cols-7 sm:divide-x sm:divide-y-0">
               {days.map(({stamp, rows}) => {
                 const isToday = stamp === today;
+                const isSelected = stamp === selectedDate;
                 const dayName = weekDate(stamp).split(',')[0];
                 const dayNum = new Date(stamp).getUTCDate();
                 return (
                   <article
                     key={stamp}
                     aria-current={isToday ? 'date' : undefined}
+                    data-selected-date={isSelected ? 'true' : undefined}
                     className={cn(
-                      'flex min-w-0 flex-col sm:min-h-[440px]',
+                      'flex min-w-0 flex-col sm:min-h-[360px]',
                       isToday && 'bg-accent/25',
+                      !isToday && isSelected && 'bg-accent/15',
                       rows.length === 0 && 'hidden sm:flex',
                     )}
                   >
                     <div
                       className={cn(
                         'flex items-center justify-between border-b border-border px-3 py-2.5 sm:flex-col sm:justify-center sm:gap-1 sm:px-2 sm:py-3',
-                        isToday ? 'bg-accent/55' : 'bg-muted/35',
+                        isToday ? 'bg-accent/55' : isSelected ? 'bg-accent/35' : 'bg-muted/35',
                       )}
                     >
                       <span
                         className={cn(
                           'text-[11px] font-bold uppercase tracking-wider',
-                          isToday ? 'text-primary' : 'text-muted-foreground',
+                          isToday || isSelected ? 'text-primary' : 'text-muted-foreground',
                         )}
                       >
                         {dayName}
                       </span>
                       <time
-                        dateTime={new Date(stamp).toISOString().slice(0, 10)}
+                        dateTime={formatIsoDay(stamp)}
                         className={cn(
                           'grid h-9 w-9 place-items-center rounded-full text-base font-bold tabular-nums transition-colors',
                           isToday
                             ? 'bg-primary text-primary-foreground shadow-sm'
-                            : 'text-foreground',
+                            : isSelected
+                              ? 'ring-2 ring-primary bg-card text-primary'
+                              : 'text-foreground',
                         )}
                       >
                         {dayNum}
                       </time>
                     </div>
-                    <div className="flex flex-1 flex-col gap-1.5 overflow-y-auto p-2 sm:max-h-[460px]">
+                    <div className="flex flex-1 flex-col gap-1.5 overflow-y-auto p-2 sm:max-h-[460px] sm:px-1.5">
                       {rows.map(event => (
-                        <EventPeekCard key={event.id} event={event} />
+                        <EventPeekCard key={event.id} event={event} projectName={projectName} />
                       ))}
                       {!rows.length && <span className="supSrOnly">Chưa có lịch trong ngày</span>}
                     </div>
@@ -616,10 +819,12 @@ export default function Agenda({project}: {project: string}) {
                 .filter(d => d.rows.length > 0)
                 .map(({stamp, rows}) => {
                   const isToday = stamp === today;
+                  const isSelected = stamp === selectedDate;
                   return (
                     <article
                       key={stamp}
                       aria-current={isToday ? 'date' : undefined}
+                      data-selected-date={isSelected ? 'true' : undefined}
                       className={cn(
                         'grid grid-cols-[76px_minmax(0,1fr)] items-start gap-3 p-3.5',
                         isToday && 'bg-accent/25',
@@ -629,16 +834,20 @@ export default function Agenda({project}: {project: string}) {
                         <span
                           className={cn(
                             'text-[11px] font-bold uppercase',
-                            isToday ? 'text-primary' : 'text-muted-foreground',
+                            isToday || isSelected ? 'text-primary' : 'text-muted-foreground',
                           )}
                         >
                           {weekDate(stamp).split(',')[0]}
                         </span>
                         <time
-                          dateTime={new Date(stamp).toISOString().slice(0, 10)}
+                          dateTime={formatIsoDay(stamp)}
                           className={cn(
                             'mt-0.5 grid h-9 w-9 place-items-center rounded-full text-base font-bold tabular-nums',
-                            isToday ? 'bg-primary text-primary-foreground' : 'text-foreground',
+                            isToday
+                              ? 'bg-primary text-primary-foreground'
+                              : isSelected
+                                ? 'ring-2 ring-primary bg-card text-primary'
+                                : 'text-foreground',
                           )}
                         >
                           {new Date(stamp).getUTCDate()}
@@ -646,7 +855,7 @@ export default function Agenda({project}: {project: string}) {
                       </div>
                       <div className="grid gap-2">
                         {rows.map(event => (
-                          <EventPeekCard key={event.id} event={event} compact />
+                          <EventPeekCard key={event.id} event={event} projectName={projectName} compact />
                         ))}
                       </div>
                     </article>
@@ -661,8 +870,20 @@ export default function Agenda({project}: {project: string}) {
               <ResourceState state={surveyTasks} loading="Đang tải lịch khảo sát…" />
               <ResourceState state={fieldTasks} loading="Đang tải lịch hiện trường…" />
               {allScheduleLoaded && eventCount === 0 && (
-                <EmptyState title="Tuần này chưa có hoạt động.">
-                  Chọn ngày khác trên lịch tháng bên trái hoặc dùng mũi tên chuyển tuần.
+                <EmptyState
+                  title={
+                    onlyOverdue
+                      ? projectOverdueEvents.length > 0
+                        ? 'Không có mục quá hạn khớp bộ lọc.'
+                        : 'Không có hoạt động quá hạn trong dự án.'
+                      : 'Tuần này chưa có hoạt động.'
+                  }
+                >
+                  {onlyOverdue
+                    ? projectOverdueEvents.length > 0
+                      ? 'Bật lại loại lịch ở thanh bộ lọc phía trên hoặc bấm Bỏ lọc quá hạn để quay lại lịch tuần.'
+                      : 'Bấm Bỏ lọc quá hạn để quay lại lịch tuần.'
+                    : 'Bấm Chọn ngày hoặc dùng mũi tên chuyển tuần để xem giai đoạn khác.'}
                 </EmptyState>
               )}
             </div>
@@ -680,7 +901,7 @@ export default function Agenda({project}: {project: string}) {
           </div>
         </Card>
 
-        {/* Right Companion Panel (Google Calendar Side Panel style) */}
+        {/* Right Companion Panel: Cần duyệt */}
         <aside className="flex flex-col gap-4">
           <Card>
             <CardHeader className="pb-3">
@@ -693,9 +914,9 @@ export default function Agenda({project}: {project: string}) {
                   <ClipboardCheck className="h-4.5 w-4.5 text-primary" aria-hidden="true" />
                   Cần duyệt
                 </CardTitle>
-                {waitingCount !== undefined && (
-                  <Badge variant={waitingCount > 0 ? 'default' : 'secondary'}>{waitingCount}</Badge>
-                )}
+                <Badge variant={waitingCount && waitingCount > 0 ? 'default' : 'secondary'}>
+                  {approvalsReady ? waitingCount : '—'}
+                </Badge>
               </div>
             </CardHeader>
             <CardContent className="grid gap-2">
@@ -741,7 +962,7 @@ export default function Agenda({project}: {project: string}) {
               )}
               {waitingCount === 0 && (
                 <EmptyState title="Chưa có hồ sơ cần duyệt.">
-                  Bản trình tim tuyến và hạng mục sửa chữa thuộc quyền Supervisor sẽ hiện ở đây.
+                  Bản trình tim tuyến và hạng mục sửa chữa cần Giám sát viên duyệt sẽ hiện ở đây.
                 </EmptyState>
               )}
 
@@ -758,7 +979,7 @@ export default function Agenda({project}: {project: string}) {
                   <ClipboardCheck className="h-4 w-4 shrink-0 text-primary" />
                   <div className="min-w-0 flex-1">
                     <div className="text-[13px] font-semibold">Trung tâm Nghiệm thu</div>
-                    <div className="text-[11px] text-muted-foreground">5 mục PM trình duyệt</div>
+                    <div className="text-[11px] text-muted-foreground">Xem hồ sơ chờ duyệt</div>
                   </div>
                   <ArrowRight className="h-3.5 w-3.5 text-muted-foreground" />
                 </a>
@@ -769,7 +990,7 @@ export default function Agenda({project}: {project: string}) {
                   <ShieldAlert className="h-4 w-4 shrink-0 text-primary" />
                   <div className="min-w-0 flex-1">
                     <div className="text-[13px] font-semibold">Xử lý cấp bách &amp; An toàn</div>
-                    <div className="text-[11px] text-muted-foreground">Sửa chữa nhanh · Nghĩa vụ SLA</div>
+                    <div className="text-[11px] text-muted-foreground">Sửa chữa cấp bách và nghĩa vụ quá hạn</div>
                   </div>
                   <ArrowRight className="h-3.5 w-3.5 text-muted-foreground" />
                 </a>

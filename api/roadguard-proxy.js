@@ -1,4 +1,4 @@
-import {allowsWrite, supervisorPreviewConfig} from '../../tools/supervisor-capabilities.mjs';
+import {allowsWrite, supervisorPreviewConfig} from '../tools/supervisor-capabilities.mjs';
 
 export const config = {
   api: {
@@ -31,19 +31,39 @@ async function readBody(req) {
   return Buffer.concat(chunks);
 }
 
+const apiPrefix = '/api/v1/';
+const rewritePathParam = 'roadguardPath';
+
+function backendRequest(req) {
+  const url = new URL(req.url || '/', 'http://localhost');
+  const captured = url.searchParams.getAll(rewritePathParam);
+  const relativePath = url.pathname.startsWith(apiPrefix)
+    ? url.pathname.slice(apiPrefix.length)
+    : url.pathname === '/api/roadguard-proxy' && captured.length === 1
+      ? captured[0]
+      : '';
+  if (!/^[a-z0-9_-][a-z0-9._~-]*(\/[a-z0-9_-][a-z0-9._~-]*)*$/i.test(relativePath)) return undefined;
+
+  const path = apiPrefix + relativePath;
+  const query = url.search.slice(1).split('&')
+    .filter(value => !new URLSearchParams(value).has(rewritePathParam))
+    .join('&');
+  return {path, target: query ? path + '?' + query : path};
+}
+
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
   const readOnly = process.env.RG_SUP_READ_ONLY === 'true';
   const cfg = supervisorPreviewConfig('ubuntu', false, readOnly);
-  const rawUrl = req.url || '/api/v1/';
-  const pathOnly = rawUrl.split('?', 1)[0];
+  const backend = backendRequest(req);
+  if (!backend) return sendProblem(res, 404, 'not_found', 'Không tìm thấy đường dẫn API.');
 
-  if (req.method !== 'GET' && req.method !== 'HEAD' && !allowsWrite(cfg.capabilities, req.method, pathOnly)) {
+  if (req.method !== 'GET' && req.method !== 'HEAD' && !allowsWrite(cfg.capabilities, req.method, backend.path)) {
     return sendProblem(res, 403, 'preview_operation_denied', 'Thao tác chưa được mở trong môi trường này.');
   }
 
   const upstreamBase = (process.env.RG_UPSTREAM_URL || 'https://roadguardsystem.tail79aea8.ts.net').replace(/\/+$/, '');
-  const targetUrl = `${upstreamBase}${rawUrl}`;
+  const targetUrl = `${upstreamBase}${backend.target}`;
 
   const forwardHeaders = new Headers();
   for (const [key, value] of Object.entries(req.headers)) {

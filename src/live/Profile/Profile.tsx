@@ -5,7 +5,8 @@ import {errorText} from '../core/http';
 import {changeOwnPassword} from '../core/session';
 import {PageHeader} from '../shared/PageHeader/PageHeader';
 import {ResourceState} from '../shared/ResourceState/ResourceState';
-import {StatusPill} from '../shared/RecordMeta/RecordMeta';
+import {ShortId, StatusPill} from '../shared/RecordMeta/RecordMeta';
+import {roleLabel} from '../core/labels';
 import {loadProfile, savePhoneNumber, saveProfile} from './profile.api';
 import './Profile.scss';
 
@@ -18,7 +19,7 @@ function initials(name: string): string {
   return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
 }
 
-export default function Profile({displayName}: {displayName: string}) {
+export default function Profile({userId, displayName, role = 'SUPERVISOR'}: {userId?: string; displayName: string; role?: string}) {
   const state = useResource('me/profile', loadProfile);
   const [name, setName] = useState(displayName);
   const [title, setTitle] = useState('');
@@ -93,12 +94,13 @@ export default function Profile({displayName}: {displayName: string}) {
     }
   }
 
-  const effectiveName = name.trim() || displayName || 'Giám sát viên';
+  const effectiveRole = state.data?.profile.role || role;
+  const effectiveName = name.trim() || displayName || roleLabel(effectiveRole);
 
   return <section className="stack supProfile">
     <PageHeader
       title="Hồ sơ cá nhân"
-      subtitle="Quản lý thông tin hiển thị, số điện thoại liên hệ và bảo mật tài khoản Giám sát."
+      subtitle={`Quản lý thông tin hiển thị, số điện thoại liên hệ và bảo mật tài khoản ${roleLabel(effectiveRole)}.`}
     />
     <ResourceState state={state} loading="Đang tải hồ sơ cá nhân…"/>
 
@@ -108,9 +110,12 @@ export default function Profile({displayName}: {displayName: string}) {
         <div className="supProfileHeroBody">
           <div className="supProfileHeroTop">
             <h2>{effectiveName}</h2>
-            <StatusPill tone="ok">Giám sát (SUPERVISOR)</StatusPill>
+            <StatusPill tone="ok">{roleLabel(effectiveRole)}</StatusPill>
           </div>
           <div className="supProfileHeroMeta">
+            {(state.data.profile.id || state.data.profile.userId || userId) && (
+              <span>Mã tài khoản <ShortId value={(state.data.profile.id || state.data.profile.userId || userId)!} label="mã tài khoản" compact/></span>
+            )}
             {state.data.profile.email && <span><Mail size={14} aria-hidden="true"/>{state.data.profile.email}</span>}
             {state.data.profile.organizationName && <span><Building2 size={14} aria-hidden="true"/>{state.data.profile.organizationName}</span>}
             {phone.trim() && <span><Phone size={14} aria-hidden="true"/>{phone.trim()}</span>}

@@ -43,7 +43,7 @@
 }
 
 .droneSerial {
-  font-family: ui-monospace, 'Cascadia Code', monospace;
+  font-family: var(--rg-font-data);
   font-size: 12.5px;
   background: var(--surface-soft, #f5f0e8);
   border: 1px solid var(--line);
@@ -104,4 +104,12 @@
 
 @media (max-width: 520px) {
   .droneTools { grid-template-columns: minmax(0, 1fr); }
+}
+
+.droneModelTitle,
+.droneSerial,
+.droneChecklist {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }

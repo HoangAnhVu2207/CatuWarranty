@@ -1,6 +1,6 @@
 .rgMediaGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
   gap: 16px;
 }
 
@@ -29,46 +29,9 @@
   text-decoration: none;
 }
 
-.rgMediaThumb {
-  position: relative;
-  aspect-ratio: 16 / 9;
-  width: 100%;
-  overflow: hidden;
-  background: var(--surface-muted, #f3efe8);
-}
-
-.rgMediaThumb img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-  opacity: 0;
-  transform: scale(1.01);
-  transition: opacity 320ms ease, transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.rgMediaThumb.isLoaded img {
-  opacity: 1;
-}
-
-.rgMediaCard:hover .rgMediaThumb img {
-  transform: scale(1.06);
-}
-
-.rgMediaThumb.isFallback img {
-  filter: saturate(0.75) contrast(0.95);
-}
-
-.rgMediaScrim {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    to bottom,
-    rgba(15, 12, 10, 0.36) 0%,
-    rgba(15, 12, 10, 0.04) 42%,
-    rgba(15, 12, 10, 0.62) 100%
-  );
-  pointer-events: none;
+.rgMediaCard .rgRecordPreview {
+  min-block-size: 104px;
+  border-radius: 0;
 }
 
 .rgMediaTopOverlay {
@@ -81,8 +44,9 @@
   pointer-events: none;
 }
 
-.rgMediaTopOverlay > div {
+.rgMediaTopOverlay > span {
   pointer-events: auto;
+  min-inline-size: 0;
 }
 
 .rgMediaBottomOverlay {
@@ -172,12 +136,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .rgMediaCard,
-  .rgMediaThumb img {
+  .rgMediaCard {
     transition: none;
   }
-  .rgMediaCard:hover,
-  .rgMediaCard:hover .rgMediaThumb img {
+  .rgMediaCard:hover {
     transform: none;
   }
 }

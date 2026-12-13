@@ -14,7 +14,7 @@
 .lockHintReason,
 .lockHintSolution {
   margin: 0;
-  font-size: 0.86rem;
+  font-size: var(--rg-text-label, 0.875rem);
   line-height: 1.45;
 }
 .lockHintSolution {
@@ -31,14 +31,16 @@
   align-items: center;
   gap: 6px;
   width: fit-content;
+  min-height: 36px;
   margin-top: 4px;
   padding: 6px 12px;
   border-radius: var(--radius-control);
   border: 1px solid var(--border-strong);
   background: var(--surface);
   color: var(--accent-strong);
-  font-size: 0.83rem;
+  font-size: var(--rg-text-label, 0.875rem);
   font-weight: 600;
+  line-height: var(--rg-leading-control, 1.35);
   text-decoration: none;
   transition: background-color 150ms ease, border-color 150ms ease;
 }

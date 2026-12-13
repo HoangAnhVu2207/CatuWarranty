@@ -1,5 +1,5 @@
 import {useMemo, useRef, useState} from 'react';
-import {ArrowUpRight, ClipboardCheck, FileDown, Image as ImageIcon, Package} from 'lucide-react';
+import {ClipboardCheck, FileDown, Package} from 'lucide-react';
 import {errorText, pages, request, writeJson} from '../core/http';
 import {useResource} from '../core/resource';
 import {EmptyState, ResourceState} from '../shared/ResourceState/ResourceState';
@@ -9,9 +9,11 @@ import {DataTable, type Column} from '../shared/DataTable/DataTable';
 import {ReportExport} from '../Operations/ReportDetails';
 import {EvidenceDialog} from '../../components/EvidenceDialog/EvidenceDialog';
 import {BeforeAfterSlider} from '../shared/BeforeAfterSlider/BeforeAfterSlider';
+import {RecordPreview} from '../shared/RecordPreview/RecordPreview';
 import {
-  isFastTrack, isNormalRepair, readPackagePlanning, readRepairEligibility, readTaskAssignees,
-  repairItemHref, repairItems, repairRoot, repairStatusLabel, supervisorDecision, type RepairItem,
+  isFastTrack, isNormalRepair, readPackagePlanning, readRepairEligibility, readSourceDefect, readTaskAssignees,
+  repairDisplayName, repairGroup, repairItemHref, repairItems, repairNextStep, repairRoot, repairStatusLabel,
+  supervisorDecision, type RepairGroup, type RepairItem,
 } from './repairs.api';
 import {RepairCorrection} from './RepairCorrection';
 import {usePreviewConfig} from '../core/preview';
@@ -52,26 +54,10 @@ const policyLabels: Record<string,string> = {
   CONFIGURED:'Có quy định áp dụng', REVOKED:'Quy định đã thu hồi',
   NOT_CONFIGURED:'Chưa thiết lập số đo', UNAVAILABLE:'Chưa có quy định áp dụng',
 };
-const reasonLabels: Record<string,string> = {
-  TEST_ONLY_SOURCE_NOT_EXECUTABLE:'Nguồn mô phỏng chỉ dùng để kiểm thử.',
-  TEST_ONLY_MAPPING:'Nguồn mô phỏng chỉ dùng để kiểm thử.',
-  COVERAGE_MAPPING_UNKNOWN:'Chưa có nguồn bàn giao xác nhận phạm vi.',
-  ROAD_HANDOVER_MAPPING_UNKNOWN:'Chưa có nguồn bàn giao xác nhận phạm vi.',
-  EXECUTION_WINDOW_EXPIRED:'Đã hết thời hạn thực hiện tính từ lần bắt đầu được xác minh.',
-  EXECUTION_EXPIRED:'Đã hết thời hạn thực hiện sửa chữa.',
-  CURRENT_EXECUTION_AUTHORITY_DENIED:'Chưa có quyền thực hiện theo phân công hiện hành.',
-  POLICY_UNAVAILABLE:'Chưa có quy định Fast Track phù hợp.',
-  ASSESSMENT_REQUIRED:'Chưa có đánh giá trước sửa chữa.',
-  FIRST_START_NOT_VERIFIED:'Chưa xác minh lần bắt đầu đầu tiên.',
-  ASSESSMENT_SOURCE_OR_LOCATION_UNVERIFIED:'Chưa xác minh nguồn hoặc vị trí của đánh giá.',
-  MEASUREMENT_SOURCE_MISMATCH:'Số đo không khớp với hồ sơ đánh giá.',
-  STOP_CONDITION_OBSERVATION_UNKNOWN:'Chưa xác minh điều kiện phải dừng.',
-};
-
 function FastTrackEligibility({item,path}: {item:RepairItem;path:string}) {
   const state = useResource(path+'/eligibility/'+item.version,signal=>readRepairEligibility(path,item,signal));
   const data = state.data;
-  const reasons = data ? [...new Set(data.missingReasons.map(code=>reasonLabels[code] || reasonLabel(code)))] : [];
+  const reasons = data ? [...new Set(data.missingReasons.map(reasonLabel))] : [];
   return <section className="panel stack repairEligibility">
     <h2>Điều kiện Fast Track</h2>
     <ResourceState state={state} loading="Đang tải điều kiện thực hiện…"/>
@@ -122,11 +108,11 @@ function SafetyObligationsPanel({path,itemId}: {path:string;itemId:string}) {
 }
 
 function EvidencePhoto({photo,open}: {photo:Photo;open:(photo:Photo)=>void}) {
-  const [failed,setFailed] = useState(false);
+  const [failedSrc,setFailedSrc] = useState<string>();
+  const failed = failedSrc === photo.src;
   return <button type="button" className="secondary repairPhoto" onClick={()=>open(photo)} disabled={failed}>
-    {failed ? <span className="repairImageUnavailable"><ImageIcon size={23} aria-hidden="true"/>Ảnh chưa tải được</span>
-      : <img loading="lazy" alt="" src={photo.src} onError={()=>setFailed(true)}/>}
-    <span><strong>{photo.label}</strong>{photo.capturedAt && <small>{formatDateTime(photo.capturedAt)}</small>}</span>
+    <RecordPreview kind="repair" src={photo.src} compact onImageError={()=>setFailedSrc(photo.src)}/>
+    <span className="repairPhotoCaption"><strong>{photo.label}</strong>{photo.capturedAt && <small>{formatDateTime(photo.capturedAt)}</small>}</span>
   </button>;
 }
 
@@ -184,6 +170,7 @@ export function Repairs({project,pack,id}: {project:string;pack?:string;id?:stri
 function Queue({project}: {project:string}) {
   const {capabilities} = usePreviewConfig();
   const state = useResource(project,signal=>repairItems(project,signal));
+  const [groupFilter, setGroupFilter] = useState<'all' | RepairGroup>('all');
   const [packFilter, setPackFilter] = useState('');
   const [exportNotice, setExportNotice] = useState('');
   const [exportingPack, setExportingPack] = useState('');
@@ -195,9 +182,21 @@ function Queue({project}: {project:string}) {
     return [...map.entries()];
   }, [allRows]);
 
+  const groupCounts = useMemo(() => {
+    const counts = {all: allRows.length, 'waiting-assign': 0, 'needs-check': 0, completed: 0, cancelled: 0};
+    for (const row of allRows) {
+      counts[repairGroup(row.item)] += 1;
+    }
+    return counts;
+  }, [allRows]);
+
   const rows = useMemo(
-    () => packFilter ? allRows.filter(r => r.pack === packFilter) : allRows,
-    [allRows, packFilter],
+    () => allRows.filter(r => {
+      if (packFilter && r.pack !== packFilter) return false;
+      if (groupFilter !== 'all' && repairGroup(r.item) !== groupFilter) return false;
+      return true;
+    }),
+    [allRows, packFilter, groupFilter],
   );
 
   const dupItemIds = useMemo(() => duplicatedPrefixes(allRows.map(r => r.item.id)), [allRows]);
@@ -241,17 +240,19 @@ function Queue({project}: {project:string}) {
   const columns: Column<QueueRow>[] = [
     {
       key: 'plan',
-      header: 'Phương án sửa chữa',
+      header: 'Hạng mục sửa chữa',
       mobilePrimary: true,
-      sortValue: r => r.item.repairPlan || '',
+      sortValue: r => repairDisplayName(r.item),
       render: ({item, pack}) => <div className="repairPlanCell">
         <h2 className="repairTitleHeading">
           <a className="repairTitleLink" href={repairItemHref(project, pack, item.id)}>
-            {item.repairPlan || 'Hạng mục sửa chữa'}
+            {repairDisplayName(item)}
           </a>
         </h2>
+        <span className="repairNextStepLine">{repairNextStep(item)}</span>
         <span className="repairPackMeta">
           <Package size={13} aria-hidden="true"/>Gói <ShortId value={pack} label="mã gói sửa chữa" disambiguate={dupPackIds} compact/>
+          {item.assigneeDisplayName && <> · Phụ trách: {item.assigneeDisplayName}</>}
         </span>
       </div>,
     },
@@ -281,15 +282,6 @@ function Queue({project}: {project:string}) {
         <span>KK <ShortId value={item.defectId} label="mã khiếm khuyết" disambiguate={dupDefectIds} compact/></span>
       </div>,
     },
-    {
-      key: 'action',
-      header: 'Thao tác',
-      align: 'right',
-      width: '130px',
-      render: ({item, pack}) => <a className="recordLink" href={repairItemHref(project, pack, item.id)}>
-        Mở hồ sơ <ArrowUpRight size={15} aria-hidden="true"/>
-      </a>,
-    },
   ];
 
   return <section className="stack supRepairs">
@@ -302,6 +294,28 @@ function Queue({project}: {project:string}) {
         </p>}
       </div>
     </header>
+
+    {allRows.length > 0 && (
+      <div className="repairGroupBar" role="group" aria-label="Nhóm hồ sơ sửa chữa">
+        <button type="button" className={'repairPackChip' + (groupFilter === 'all' ? ' isActive' : '')} aria-pressed={groupFilter === 'all'} onClick={() => setGroupFilter('all')}>
+          Tất cả ({groupCounts.all})
+        </button>
+        <button type="button" className={'repairPackChip' + (groupFilter === 'waiting-assign' ? ' isActive' : '')} aria-pressed={groupFilter === 'waiting-assign'} onClick={() => setGroupFilter('waiting-assign')}>
+          Chờ phân công ({groupCounts['waiting-assign']})
+        </button>
+        <button type="button" className={'repairPackChip' + (groupFilter === 'needs-check' ? ' isActive' : '')} aria-pressed={groupFilter === 'needs-check'} onClick={() => setGroupFilter('needs-check')}>
+          Cần kiểm tra ({groupCounts['needs-check']})
+        </button>
+        <button type="button" className={'repairPackChip' + (groupFilter === 'completed' ? ' isActive' : '')} aria-pressed={groupFilter === 'completed'} onClick={() => setGroupFilter('completed')}>
+          Đã hoàn tất ({groupCounts.completed})
+        </button>
+        {groupCounts.cancelled > 0 && (
+          <button type="button" className={'repairPackChip' + (groupFilter === 'cancelled' ? ' isActive' : '')} aria-pressed={groupFilter === 'cancelled'} onClick={() => setGroupFilter('cancelled')}>
+            Đã hủy ({groupCounts.cancelled})
+          </button>
+        )}
+      </div>
+    )}
 
     {packages.length > 0 && <div className="repairPackBar" role="group" aria-label="Lọc theo gói sửa chữa">
       <button type="button" className={'repairPackChip' + (!packFilter ? ' isActive' : '')} onClick={() => setPackFilter('')}>
@@ -348,6 +362,7 @@ function ItemDetail({project,path}: {project:string;path:string}) {
   const [photo,setPhoto] = useState<Photo|null>(null);
   const intent = useRef<{fingerprint:string;key:string}|undefined>(undefined);
   const item = useResource(path+revision,signal=>request<RepairItem>(path,{signal}));
+  const sourceDefect = useResource(path+'/source-defect'+revision,signal=>readSourceDefect(path,signal));
   const history = useResource(path+'/history'+revision,signal=>request<History>(path+'/history',{signal}));
   const packId = path.split('/').at(-3) ?? '';
   const planning = useResource(packId ? `repair-planning:${project}:${packId}:${revision}` : '', signal =>
@@ -388,12 +403,15 @@ function ItemDetail({project,path}: {project:string;path:string}) {
   return <article className="stack supRepairDetail">
     <header className="panel stack repairHeading">
       <div className="repairHeadingTitle">
-        <h1>Hạng mục sửa chữa</h1>
+        <h1>{current ? repairDisplayName(current, sourceDefect.data) : 'Hạng mục sửa chữa'}</h1>
         {current && <div data-testid="repair-state"><StatusPill tone={toneFor(current)}>{repairStatusLabel(current)}</StatusPill></div>}
       </div>
       <ResourceState state={item} loading="Đang tải hạng mục sửa chữa…"/>
       {current && <>
-        {current.repairPlan && <h2>{current.repairPlan}</h2>}
+        {current.repairPlan && current.repairPlan !== repairDisplayName(current, sourceDefect.data) && <h2>{current.repairPlan}</h2>}
+        <p className="repairNextStepBanner">
+          <strong>Bước tiếp theo:</strong> {repairNextStep(current)}
+        </p>
         <div className="recordFacts">
           {isFastTrack(current) && <span className="repairModeBadge isFast">Fast Track</span>}
           <span>Hạng mục <ShortId value={current.id} label="mã hạng mục"/></span>

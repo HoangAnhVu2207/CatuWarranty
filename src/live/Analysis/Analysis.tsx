@@ -1,6 +1,6 @@
 import {lazy,Suspense,useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
 import {
-  ArrowLeft,ArrowRight,Clock,Eye,EyeOff,Film,Filter,Map as MapIcon,Maximize2,
+  ArrowLeft,ArrowRight,Clock,Eye,EyeOff,Filter,Map as MapIcon,Maximize2,
   MapPin,Minimize2,RefreshCw,Tag,Video,
 } from 'lucide-react';
 import {request,writeJson} from '../core/http';
@@ -17,7 +17,7 @@ import {useCheckedCommand} from '../core/useCheckedCommand';
 import {usePreviewConfig} from '../core/preview';
 import './Analysis.scss';
 
-const PositionMap = lazy(() => import('../shared/RouteMap/RouteMap'));
+import PositionMap from '../shared/RouteMap/RouteMap';
 type Work = {workId:string;sourceVideoFileId:string;jobId:string;currentAttemptId:string;state:string;errorCode?:string};
 type Job = {id:string;jobType:string;status:string;attemptNumber:number;version?:string;error?:string};
 type Preview = {sourceVideoFileId:string;status:string;contentPath?:string;errorCode?:string};
@@ -100,55 +100,110 @@ function shortClock(value?: number) {
   return String(Math.floor(seconds/60)).padStart(2,'0') + ':' + String(seconds%60).padStart(2,'0');
 }
 
-export function Analysis({project,dataset,workId}: {project:string;dataset:string;workId?:string}) {
-  const list = useResource(project+dataset,signal => works(project,dataset,signal));
-  const baseline = useResource(project+'/baseline/'+dataset, async signal => {
+export function Analysis({
+  project,
+  dataset,
+  workId,
+  onSelectWork,
+}: {
+  project: string;
+  dataset: string;
+  workId?: string;
+  onSelectWork?: (nextWorkId: string, replace?: boolean) => void;
+}) {
+  const list = useResource(project + '/' + dataset, signal => works(project, dataset, signal));
+  const baseline = useResource(project + '/baseline/' + dataset, async signal => {
     try {
-      const res = await request<{items?:{datasetId:string}[]}>(projectRoot(project)+'/baseline-selections',{signal});
+      const res = await request<{items?: {datasetId: string}[]}>(projectRoot(project) + '/baseline-selections', {signal});
       return Boolean(res?.items?.some(r => r.datasetId === dataset));
     } catch { return false; }
   });
-  const work = list.data?.rows.find(row => row.workId === workId);
-  if (work) return <Player key={work.workId+'/'+work.currentAttemptId} project={project} work={work} isBaseline={Boolean(baseline.data)} refresh={list.retry}/>;
+
+  const rows = list.data?.rows ?? [];
+  // BE GET /ai-videos sorts CreatedAt asc, Id asc before Skip/Take and omits CreatedAt in DTO.
+  // After reading all pages, the last row is guaranteed to be the latest run.
+  const latestWork = rows.length ? rows[rows.length - 1] : undefined;
+  const activeWork = workId ? rows.find(row => row.workId === workId) : latestWork;
+
+  useEffect(() => {
+    if (!workId && latestWork && onSelectWork) {
+      onSelectWork(latestWork.workId, true);
+    }
+  }, [workId, latestWork?.workId, onSelectWork]);
+
   const taskId = list.data?.taskId;
+
+  if (activeWork) {
+    return (
+      <Player
+        key={activeWork.workId + '/' + activeWork.currentAttemptId}
+        project={project}
+        dataset={dataset}
+        taskId={taskId}
+        work={activeWork}
+        runs={rows}
+        latestWorkId={latestWork?.workId}
+        isBaseline={Boolean(baseline.data)}
+        refresh={list.retry}
+        onSelectRun={nextId => onSelectWork?.(nextId, false)}
+      />
+    );
+  }
+
   return <section className="stack analysisRuns">
-    <a className="supBack" href={workspaceHref(project,taskId ? 'surveys/'+taskId : 'surveys')}>
+    <a className="supBack" href={workspaceHref(project, taskId ? 'surveys/' + taskId : 'surveys')}>
       <ArrowLeft size={17} aria-hidden="true"/>{taskId ? 'Về nhiệm vụ khảo sát' : 'Về danh sách nhiệm vụ khảo sát'}
     </a>
     <header className="supFeatureTitle analysisHead">
-      <div><h1>Lượt phân tích video</h1>
+      <div>
+        <h1>Video khảo sát</h1>
         <p>
-          {list.data?.rows.length ? `${list.data.rows.length} lượt phân tích` : 'Theo dõi trạng thái xử lý AI của lượt nộp'}
+          {list.data ? 'Theo dõi trạng thái xử lý AI của lượt nộp' : 'Đang kiểm tra các lượt phân tích video…'}
           {baseline.data ? ' · Mốc tham chiếu cơ sở' : ''}
         </p>
       </div>
       {list.data && <RefreshAnalysis refresh={list.retry}/>}
     </header>
     <ResourceState state={list} loading="Đang tải lượt phân tích…"/>
-    {workId && list.data ? <EmptyState title="Lượt phân tích này không nằm trong lượt nộp đã chọn.">
-      Quay về danh sách để mở lượt phân tích khác.
-    </EmptyState> : list.data?.rows.map(row => <article className="panel analysisRun" key={row.workId}>
-      <header><h2><Film size={18} aria-hidden="true"/>Lượt phân tích</h2>
-        <div className="analysisRunFacts">
-          {baseline.data && <StatusPill tone="ok">Mốc cơ sở</StatusPill>}
-          <WorkStatus work={row}/>
-        </div>
-      </header>
-      <div className="analysisRunFacts">
-        <span>Mã lượt <ShortId value={row.workId} label="mã lượt phân tích"/></span>
-        {row.errorCode && <span title={row.errorCode}>{reasonLabel(row.errorCode)}</span>}
-      </div>
-      <a className={row.state === 'Ingested' ? 'primary analysisRunAction' : 'secondary analysisRunAction'}
-        href={workspaceHref(project,'dataset/'+dataset+'/'+row.workId)}>
-        Xem lượt phân tích <ArrowRight size={16} aria-hidden="true"/>
-      </a>
-    </article>)}
-    {!workId && list.data?.rows.length === 0 && <EmptyState title="Chưa có lượt phân tích cho video đã nộp."/>}
-    {list.data && !workId && <div className="panel"><DatasetCoverageView key={dataset} dataset={dataset}/></div>}
+    {workId && list.data && (
+      <EmptyState title="Lượt phân tích này không nằm trong lượt nộp đã chọn.">
+        {latestWork ? (
+          <a className="primary recordLink" href={workspaceHref(project, 'dataset/' + dataset + '/' + latestWork.workId)}>
+            Mở lượt phân tích mới nhất <ArrowRight size={15} aria-hidden="true"/>
+          </a>
+        ) : 'Lượt nộp này chưa có lượt phân tích hợp lệ.'}
+      </EmptyState>
+    )}
+    {!workId && list.data?.rows.length === 0 && (
+      <EmptyState title="Chưa có lượt phân tích cho video đã nộp.">
+        Hệ thống sẽ tự hiển thị video và khung phát hiện ngay khi lượt phân tích AI được tạo.
+      </EmptyState>
+    )}
+    {list.data && <div className="panel"><DatasetCoverageView key={dataset} dataset={dataset}/></div>}
   </section>;
 }
 
-function Player({project,work,isBaseline,refresh}: {project:string;work:Work;isBaseline:boolean;refresh:() => void}) {
+function Player({
+  project,
+  dataset,
+  taskId,
+  work,
+  runs,
+  latestWorkId,
+  isBaseline,
+  refresh,
+  onSelectRun,
+}: {
+  project: string;
+  dataset: string;
+  taskId?: string;
+  work: Work;
+  runs: Work[];
+  latestWorkId?: string;
+  isBaseline: boolean;
+  refresh: () => void;
+  onSelectRun: (workId: string) => void;
+}) {
   const [selectedId,setSelectedId] = useState<string>('');
   const [pageIndex,setPageIndex] = useState(0);
   const [videoError,setVideoError] = useState(false);
@@ -411,13 +466,17 @@ function Player({project,work,isBaseline,refresh}: {project:string;work:Work;isB
   const totalLabel = visibleItems.length ? `${offset + activePos + 1} / ${page.data?.hasMore ? offset + visibleItems.length + '+' : offset + visibleItems.length}` : '—';
   const sortingProgress = rawItems.length > 0 && prefetchDone < rawItems.length;
 
-  return <section className={'stack analysisScreen' + (fullscreen ? ' isFullscreen' : '')}>
+  return <section className={'stack analysisScreen' + (fullscreen ? ' isFullscreen' : '')} data-active-work={work.workId}>
+    <a className="supBack" href={workspaceHref(project, taskId ? 'surveys/' + taskId : 'surveys')}>
+      <ArrowLeft size={17} aria-hidden="true"/>{taskId ? 'Về nhiệm vụ khảo sát' : 'Về danh sách nhiệm vụ khảo sát'}
+    </a>
     <header className="analysisHead">
       <div className="analysisHeadLeft">
         <h1>Video khảo sát</h1>
         <div className="analysisRunFacts">
           <WorkStatus work={work}/>
           {isBaseline && <StatusPill tone="ok">Mốc cơ sở</StatusPill>}
+          {latestWorkId === work.workId && runs.length > 1 && <StatusPill tone="ok">Lượt mới nhất</StatusPill>}
           <ShortId value={work.workId} label="mã lượt phân tích" compact/>
           {job.data && <span>Lần xử lý {job.data.attemptNumber}</span>}
           {job.error && <span title={job.error}>Chưa đọc được số lần xử lý</span>}
@@ -425,6 +484,26 @@ function Player({project,work,isBaseline,refresh}: {project:string;work:Work;isB
         </div>
       </div>
       <div className="analysisHeadActions">
+        {runs.length > 1 && (
+          <label className="analysisRunPicker">
+            <span>Lượt phân tích</span>
+            <select
+              aria-label="Chọn lượt phân tích video"
+              value={work.workId}
+              onChange={event => onSelectRun(event.target.value)}
+            >
+              {runs.map((run, idx) => {
+                const isLatest = idx === runs.length - 1;
+                const stateText = workLabels[run.state] ?? statusLabel(run.state);
+                return (
+                  <option key={run.workId} value={run.workId}>
+                    {`Lượt #${idx + 1} · #${run.workId.slice(0, 4)} · ${stateText}${isLatest ? ' (Mới nhất)' : ''}`}
+                  </option>
+                );
+              })}
+            </select>
+          </label>
+        )}
         <RefreshAnalysis refresh={refresh}/>
         <button type="button" className="secondary" onClick={() => setFullscreen(v => !v)}
           aria-label={fullscreen ? 'Thu nhỏ màn hình' : 'Phóng toàn màn hình'}>
@@ -601,6 +680,8 @@ function Player({project,work,isBaseline,refresh}: {project:string;work:Work;isB
         </div>
       </aside>
     </div>
+
+    <div className="panel"><DatasetCoverageView key={dataset} dataset={dataset}/></div>
 
     {large && detection && <EvidenceDialog
       title="Ảnh phát hiện AI"

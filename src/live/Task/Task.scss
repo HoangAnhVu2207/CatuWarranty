@@ -32,7 +32,7 @@
   font-size: 12.5px;
   font-weight: 660;
   color: var(--ink);
-  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-family: var(--rg-font-data);
 }
 .supTaskFacts {
   display: flex;
@@ -58,6 +58,8 @@
 .supTaskOccurrences { list-style: none; padding: 0; margin: 0; }
 .supTaskOccurrences li { padding: 7px 0; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .supTaskDatasets { gap: 10px; }
+.supFieldTaskCard > .rgRecordPreviewCompact,
+.supTaskDatasets .rgRecordPreviewCompact { max-inline-size: 420px; }
 @media (max-width: 680px) {
   .supTaskList { grid-template-columns: minmax(0, 1fr); }
   .supTaskFacts { gap: 8px 15px; }
@@ -75,3 +77,48 @@
 .supTaskOperator { display: grid; gap: 2px; }
 .supTaskOperator span { font-size: 12px; color: var(--muted); }
 .supTaskOperator strong { font-size: 14px; font-weight: 650; color: var(--ink); }
+
+.supTaskToolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.supTaskFilters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.supTaskFilters button[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--orange) 12%, var(--surface, #fff));
+  border-color: color-mix(in srgb, var(--orange) 38%, transparent);
+  color: var(--accent-strong, var(--accent));
+}
+
+.supTaskOrderedMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.supTaskNoDue {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--surface-soft, #f5f2ec);
+  color: var(--muted);
+  border: 1px solid var(--line);
+}
+
+.supTaskNoData {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted);
+}

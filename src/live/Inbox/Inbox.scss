@@ -115,3 +115,23 @@
 .dutyOverdueText {
   color: #b91c1c;
 }
+
+.inboxToolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.inboxRowActions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.supInbox [aria-disabled='true'] {
+  opacity: 0.58;
+  cursor: not-allowed;
+}

@@ -51,3 +51,39 @@
 .legalHoldIntro { display: grid; gap: 4px; }
 .legalHoldIntro h3 { margin: 0; font-size: 1.04rem; }
 .legalHoldIntro p { margin: 0; max-width: 72ch; color: var(--muted); }
+
+.legalHoldConfirmCard {
+  display: grid;
+  gap: 6px;
+  padding: 12px 14px;
+  border-radius: 11px;
+  border: 1px solid color-mix(in srgb, var(--orange) 34%, var(--line));
+  background: color-mix(in srgb, var(--orange) 6%, var(--surface, #fff));
+  font-size: 13px;
+}
+
+.legalHoldConfirmCard strong {
+  color: var(--ink);
+}
+
+.legalHoldConfirmRows {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+}
+
+.legalHoldConfirmRows div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.legalHoldConfirmRows dt {
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.legalHoldConfirmRows dd {
+  margin: 0;
+  color: var(--ink);
+}

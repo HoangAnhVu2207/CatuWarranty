@@ -1,0 +1,247 @@
+.pmReview {
+  min-width: 0;
+
+  .rgTableWrap, .rgTableScroll { min-width: 0; }
+  .rgTableScroll { overflow-x: auto; }
+  .rgPageHeaderCopy { min-width: 0; }
+}
+
+.pmReview .pmReviewCard {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding: clamp(14px, 2vw, 20px);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  h2, p, dl { margin: 0; }
+}
+
+.pmRepairProducingForm {
+  fieldset {
+    display: grid;
+    gap: 12px;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  label {
+    display: grid;
+    min-width: 0;
+    gap: 6px;
+    font-weight: 650;
+  }
+
+  input, select, textarea {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 10px;
+    font: inherit;
+    color: var(--text);
+    background: var(--surface);
+  }
+
+  textarea { resize: vertical; }
+}
+
+.pmRepairProducingGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  gap: 12px;
+  min-width: 0;
+}
+
+.pmRepairProducingResult {
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border));
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+}
+
+.pmReviewNumber { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pmReviewControls {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.pmReviewControls label, .pmReviewForm label { display: grid; gap: 6px; min-width: 0; font-weight: 600; }
+.pmReviewControls select, .pmReviewForm select, .pmReviewForm textarea {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 8px 10px;
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+}
+.pmReviewForm {
+  display: grid;
+  align-items: start;
+  gap: 12px;
+  fieldset {
+    display: grid;
+    gap: 8px;
+    margin: 0;
+    min-width: 0;
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+  label:has(input[type='checkbox']) { display: flex; align-items: flex-start; }
+}
+.pmReview .pmReviewCard .pmReviewFacts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr));
+  gap: 12px;
+  dt { font-weight: 650; }
+  dd { margin: 5px 0 0; }
+}
+.pmReviewHistory {
+  display: grid;
+  gap: 12px;
+  padding-inline-start: 24px;
+  margin: 0;
+}
+.pmReviewDecisionActions { align-items: center; }
+.pmReviewFeedback {
+  display: flex;
+  align-items: center;
+  min-block-size: 40px;
+  margin: 0;
+  font-weight: 650;
+}
+.pmReviewPhotos { display: flex; flex-wrap: wrap; gap: 12px; }
+.pmReviewPhotos a { display: grid; gap: 6px; }
+.pmReviewPhotos > a img { display: block; width: 100%; max-inline-size: 170px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 6px; }
+.pmLateClaimPhoto { display: grid; gap: 6px; inline-size: min(100%, 12rem); }
+.pmLateClaimPhoto .rgRecordPreview { aspect-ratio: 16 / 9; }
+.pmLateClaimPhoto > :is(a, button) { justify-self: start; }
+
+.pmRepairHandoffHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+
+.pmRepairStepper {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.pmRepairStep {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  white-space: nowrap;
+
+  &.is-done {
+    border-color: color-mix(in srgb, #15803d 35%, var(--border));
+    background: color-mix(in srgb, #15803d 8%, var(--surface));
+    color: #166534;
+  }
+
+  &.is-current {
+    border-color: color-mix(in srgb, var(--accent, #c2410c) 50%, var(--border));
+    background: color-mix(in srgb, var(--accent, #c2410c) 12%, var(--surface));
+    color: var(--accent, #9a3412);
+    font-weight: 650;
+  }
+}
+
+.pmRepairStepNum {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 20px;
+  block-size: 20px;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.pmRepairPlanBox,
+.pmRepairAttemptBox {
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface) 92%, var(--border));
+
+  h3 { margin: 0; font-size: 1rem; }
+}
+
+
+.pmRepairPipeline {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  list-style: none;
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--line, #e6ddd2);
+  background: var(--surface, #fff);
+  box-shadow: var(--shadow-sm);
+
+  li {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    border-radius: 10px;
+    background: var(--surface-soft, #faf7f2);
+    font-size: 0.8125rem;
+    color: var(--ink, #1c1917);
+
+    span {
+      display: grid;
+      place-items: center;
+      width: 22px;
+      height: 22px;
+      flex: none;
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--accent, #c2410c) 14%, transparent);
+      color: var(--accent-strong, #9a3412);
+      font-weight: 700;
+      font-size: 0.75rem;
+    }
+
+    strong {
+      font-weight: 600;
+      line-height: 1.25;
+    }
+  }
+}
+
+@media (max-width: 960px) {
+  .pmRepairPipeline {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

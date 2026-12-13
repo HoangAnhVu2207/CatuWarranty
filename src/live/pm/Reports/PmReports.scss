@@ -1,0 +1,525 @@
+.pmReports,
+.pmReportsPicker {
+  container-type: inline-size;
+  gap: 18px;
+}
+
+.pmReportsNum,
+.pmReportsKpiValue,
+.pmReportsTimeCell {
+  font-family: var(--rg-font-data, 'IBM Plex Mono', monospace);
+  font-variant-numeric: tabular-nums;
+}
+
+.pmReportsFilterBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 16px;
+  padding: 14px 18px;
+}
+
+.pmReportsDateFields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.pmReportsField {
+  display: grid;
+  gap: 4px;
+  font-size: var(--rg-text-label);
+  line-height: var(--rg-leading-control);
+  color: var(--muted, #57534e);
+
+  input[type='date'] {
+    font-size: inherit;
+    line-height: inherit;
+    min-height: 36px;
+    padding: 6px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--line, #e7dfd5);
+    background: var(--surface, #ffffff);
+    color: var(--ink, #292524);
+    font-family: var(--rg-font-data, 'IBM Plex Mono', monospace);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.pmReportsFilterActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.pmReportsPresets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.pmReportsPresetBtn {
+  min-height: 32px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line, #e7dfd5);
+  background: var(--surface, #ffffff);
+  color: var(--ink, #292524);
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+
+  &:hover {
+    border-color: var(--accent, #c2410c);
+    color: var(--accent, #c2410c);
+  }
+
+  &.isActive {
+    background: var(--accent-soft, #fff7ed);
+    border-color: var(--accent-border, #fed7aa);
+    color: var(--accent-strong, #9a3412);
+    font-weight: 600;
+  }
+}
+
+.pmReportsSummaryStatus:empty {
+  display: none;
+}
+
+.pmReportsValidation {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--danger, #b91c1c) 30%, transparent);
+  background: color-mix(in srgb, var(--danger, #b91c1c) 8%, transparent);
+  color: var(--danger, #b91c1c);
+  font-size: 13px;
+}
+
+.pmReportsWarnings {
+  display: grid;
+  gap: 4px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--accent-border, #fed7aa);
+  background: var(--accent-soft, #fff7ed);
+  color: var(--accent-strong, #9a3412);
+  font-size: 13px;
+
+  p {
+    margin: 0;
+  }
+}
+
+.pmReportsKpiGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 12px;
+}
+
+.pmReportsKpiCard {
+  display: grid;
+  align-content: space-between;
+  gap: 8px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--line, #e7dfd5);
+  background: var(--surface, #ffffff);
+  color: var(--ink, #292524);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease;
+
+  &:hover {
+    border-color: var(--accent, #c2410c);
+  }
+
+  &.isSelected {
+    background: var(--accent-soft, #fff7ed);
+    border-color: var(--accent-border, #fed7aa);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--accent, #c2410c);
+    outline-offset: 2px;
+  }
+}
+
+.pmReportsKpiLabel {
+  font-size: var(--rg-text-label);
+  line-height: var(--rg-leading-control);
+  font-weight: 600;
+  color: var(--muted, #57534e);
+}
+
+.pmReportsKpiValue {
+  font-family: var(--rg-font-ui);
+  font-size: var(--rg-text-report-kpi);
+  font-weight: 700;
+  line-height: var(--rg-leading-kpi);
+  color: var(--ink, #292524);
+
+  &.isMuted {
+    color: var(--muted, #78716c);
+  }
+}
+
+.pmReportsKpiMeta {
+  font-size: var(--rg-text-meta);
+  line-height: var(--rg-leading-control);
+  color: var(--muted, #57534e);
+}
+
+.pmReportsTabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  border-bottom: 1px solid var(--line, #e7dfd5);
+  padding-bottom: 8px;
+}
+
+.pmReportsTab {
+  min-height: 36px;
+  padding: 6px 14px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted, #57534e);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--ink, #292524);
+    background: color-mix(in srgb, var(--line, #e7dfd5) 35%, transparent);
+  }
+
+  &[aria-selected='true'] {
+    background: var(--accent-soft, #fff7ed);
+    border-color: var(--accent-border, #fed7aa);
+    color: var(--accent-strong, #9a3412);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--accent, #c2410c);
+    outline-offset: 2px;
+  }
+}
+
+.pmReportsNavRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+}
+
+.pmReportsModeToggle {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 10px;
+  border: 1px solid var(--line, #e7dfd5);
+  background: var(--bg-soft, #faf7f2);
+}
+
+.pmReportsModeBtn {
+  min-height: 32px;
+  padding: 4px 12px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted, #57534e);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+
+  &:hover {
+    color: var(--ink, #292524);
+  }
+
+  &.isActive {
+    background: var(--surface, #ffffff);
+    border-color: var(--accent-border, #fed7aa);
+    color: var(--accent-strong, #9a3412);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--accent, #c2410c);
+    outline-offset: 2px;
+  }
+}
+
+.pmReportsSecondaryGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 12px;
+}
+
+.pmReportsSecCard {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--line, #e7dfd5);
+  background: var(--surface, #ffffff);
+
+  ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 6px;
+  }
+
+  li {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 13.5px;
+  }
+
+  details summary {
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--accent, #c2410c);
+  }
+}
+
+.pmReportsSecHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+
+  h3 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 700;
+  }
+}
+
+.pmReportsTextBtn {
+  border: 0;
+  background: transparent;
+  padding: 2px 4px;
+  color: var(--accent, #c2410c);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--accent, #c2410c);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+}
+
+.pmReportsDetailsHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+
+  h2 {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    font-size: var(--rg-text-title);
+    line-height: var(--rg-leading-display);
+
+    svg {
+      flex: none;
+    }
+  }
+}
+
+.pmReportsTableWrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.pmReportsTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--rg-text-table);
+  line-height: var(--rg-leading-table);
+
+  th,
+  td {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--line, #e7dfd5);
+    text-align: left;
+    vertical-align: top;
+  }
+
+  th {
+    font-size: var(--rg-text-meta);
+    line-height: var(--rg-leading-table-head);
+    font-weight: 600;
+    color: var(--muted, #57534e);
+    background: color-mix(in srgb, var(--line, #e7dfd5) 28%, transparent);
+  }
+}
+
+.pmReportsSourceCell {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.pmReportsPickerList {
+  display: grid;
+  gap: 10px;
+}
+
+.pmReportsPickerCard {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--line, #e7dfd5);
+  background: var(--surface, #ffffff);
+  color: var(--ink, #292524);
+  text-decoration: none;
+
+  &:hover {
+    border-color: var(--accent, #c2410c);
+    background: var(--accent-soft, #fff7ed);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--accent, #c2410c);
+    outline-offset: 2px;
+  }
+}
+
+.pmReportsPickerMeta {
+  display: grid;
+  gap: 4px;
+
+  strong {
+    font-size: 15px;
+  }
+
+  span {
+    font-size: 13px;
+    color: var(--muted, #57534e);
+  }
+}
+
+.pmReportsGateActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.pmExportList {
+  gap: 10px;
+}
+
+.pmExportRow {
+  display: grid;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid var(--line, #e7dfd5);
+  background: var(--surface, #ffffff);
+}
+
+.pmExportRowHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+}
+
+.pmExportRowInfo {
+  display: grid;
+  gap: 4px;
+}
+
+.pmExportRowActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.pmExportDetail {
+  padding-top: 10px;
+  border-top: 1px solid var(--line, #e7dfd5);
+  gap: 10px;
+}
+
+.pmExportDetailMeta,
+.pmExportManifestMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  font-size: 13px;
+}
+
+.pmExportManifestDetails {
+  display: grid;
+  gap: 8px;
+
+  summary {
+    cursor: pointer;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--accent, #c2410c);
+  }
+}
+
+.pmExportSubList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 13px;
+  }
+}
+
+@container (max-width: 960px) {
+  .pmReportsSecondaryGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pmReports .pmReportsKpiCard,
+  .pmReports .pmReportsModeBtn,
+  .pmReports .pmReportsPresetBtn,
+  .pmReportsPicker .pmReportsPickerCard {
+    transition: none;
+  }
+}

@@ -3,18 +3,19 @@ const listRoots: Record<string,string> = {
   approvals:'approvals', urgent:'urgent', duties:'urgent',
   survey:'surveys', surveys:'surveys', field:'', plan:'',
   ai:'ai', dataset:'ai', datasets:'ai', 'ai-models':'ai-models',
-  repairs:'repairs', cases:'cases', geometry:'geometry', coverage:'coverage',
+  repairs:'repairs', cases:'cases', geometry:'geometry', coverage:'geometry',
   project:'project', lifecycle:'lifecycle', offline:'offline',
   reports:'reports', activity:'activity', personnel:'personnel', drones:'drones',
   system:'system', notifications:'notifications', 'create-project':'project',
 };
 
 export function readRoute(path: string) {
-  if (!path || path === 'dashboard') return {projectId:'', kind:'dashboard'};
-  if (path === 'profile') return {projectId:'', kind:'profile'};
-  if (path === 'projects/new' || path === '/create-project') return {projectId:'', kind:'create-project'};
-  if (path === 'calendar' || path === 'schedule') return {projectId:'', kind:''};
-  const [projectId, rawKind = '', id, tail, runId] = path.split('/');
+  const [cleanPath] = path.split('?');
+  if (!cleanPath || cleanPath === 'dashboard') return {projectId:'', kind:'dashboard'};
+  if (cleanPath === 'profile') return {projectId:'', kind:'profile'};
+  if (cleanPath === 'projects/new' || cleanPath === '/create-project') return {projectId:'', kind:'create-project'};
+  if (cleanPath === 'calendar' || cleanPath === 'schedule') return {projectId:'', kind:''};
+  const [projectId, rawKind = '', id, tail, runId] = cleanPath.split('/');
   const kind = rawKind === 'routes' ? 'geometry'
     : rawKind === 'schedule' || rawKind === 'calendar' ? ''
     : rawKind === 'reports' && id === 'retention' ? 'system'

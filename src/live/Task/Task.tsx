@@ -1,11 +1,13 @@
-import {useMemo, useRef} from 'react';
+import {useMemo, useRef, useState} from 'react';
 import {ArrowRight, Film, Plane} from 'lucide-react';
 import {request, pages} from '../core/http';
 import {useResource} from '../core/resource';
 import {EmptyState, ResourceState} from '../shared/ResourceState/ResourceState';
 import {DeadlinePill, ShortId, StatusPill} from '../shared/RecordMeta/RecordMeta';
 import {MediaPreviewCard} from '../shared/MediaPreviewCard/MediaPreviewCard';
-import {loadProjectSurfaceFrames} from '../shared/RouteMap/surface-frames.api';
+import {RecordPreview} from '../shared/RecordPreview/RecordPreview';
+import {SearchInput} from '../shared/SearchInput/SearchInput';
+import {framePreviewSrc, loadProjectSurfaceFrames} from '../shared/RouteMap/surface-frames.api';
 import {duplicatedPrefixes, formatDateTime, statusLabel} from '../core/labels';
 import {useCardEntrance} from '../core/motion';
 import {projectRoot, surveys, taskLabel, type Task, type Plan, type Dataset} from '../core/schedule';
@@ -13,41 +15,121 @@ import {workspaceHref} from '../core/navigation';
 import './Task.scss';
 
 const isCompleted = (status?: string) => ['COMPLETED', 'APPROVED', 'CONFIRMED', 'CANCELLED'].includes((status ?? '').toUpperCase());
+const isSupplement = (status?: string) => ['NEEDS_SUPPLEMENT', 'SUPPLEMENT_REQUIRED', 'PENDING_SUPPLEMENT', 'CHANGES_REQUESTED', 'REJECTED'].includes((status ?? '').toUpperCase());
+
+function isNearOrOverdue(task: Task): boolean {
+  if (!task.dueAt || isCompleted(task.status)) return false;
+  const ms = Date.parse(task.dueAt);
+  if (!Number.isFinite(ms)) return false;
+  return ms <= Date.now() + 72 * 3600_000;
+}
+
+function taskPriorityTier(task: Task): number {
+  if (isSupplement(task.status)) return 0;
+  if (isNearOrOverdue(task)) return 1;
+  if (task.dueAt && !isCompleted(task.status)) return 2;
+  return 3;
+}
 
 export function SurveyIndex({project}: {project: string}) {
   const state = useResource(project, signal => surveys(project, signal));
   const framesState = useResource('surface-gallery/' + project, () => loadProjectSurfaceFrames(project));
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState<'all' | 'priority' | 'supplement' | 'due'>('all');
   const scope = useRef<HTMLDivElement>(null);
-  const dupIds = useMemo(() => duplicatedPrefixes((state.data ?? []).map(t => t.id)), [state.data]);
+  const allTasks = state.data ?? [];
+  const dupIds = useMemo(() => duplicatedPrefixes(allTasks.map(t => t.id)), [allTasks]);
   const frames = framesState.data?.frames ?? [];
+
+  const sortedTasks = useMemo(() => {
+    return [...allTasks].sort((a, b) => {
+      const ta = taskPriorityTier(a);
+      const tb = taskPriorityTier(b);
+      if (ta !== tb) return ta - tb;
+      const da = a.dueAt ? Date.parse(a.dueAt) : Number.POSITIVE_INFINITY;
+      const db = b.dueAt ? Date.parse(b.dueAt) : Number.POSITIVE_INFINITY;
+      if (da !== db) return da - db;
+      return a.id.localeCompare(b.id);
+    });
+  }, [allTasks]);
+
+  const supplementCount = useMemo(() => allTasks.filter(t => isSupplement(t.status)).length, [allTasks]);
+  const nearDueCount = useMemo(() => allTasks.filter(isNearOrOverdue).length, [allTasks]);
+  const priorityCount = useMemo(() => allTasks.filter(t => isSupplement(t.status) || isNearOrOverdue(t)).length, [allTasks]);
+
+  const filteredTasks = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return sortedTasks.filter(task => {
+      if (filter === 'supplement' && !isSupplement(task.status)) return false;
+      if (filter === 'due' && !isNearOrOverdue(task)) return false;
+      if (filter === 'priority' && !(isSupplement(task.status) || isNearOrOverdue(task))) return false;
+      if (!q) return true;
+      return `${taskLabel(task)} ${statusLabel(task.status)} ${task.operatorDisplayName ?? ''} ${task.id}`.toLowerCase().includes(q);
+    });
+  }, [sortedTasks, filter, query]);
+
   useCardEntrance(scope, state.data);
   return <section className="stack supTasks">
     <header className="supFeatureTitle">
       <h1>Nhiệm vụ khảo sát</h1>
-      {state.data && <p>{state.data.length} nhiệm vụ · xem trước ảnh mặt đường từ drone</p>}
+      {state.data && <p>{state.data.length} nhiệm vụ · ưu tiên Chờ bổ sung và gần đến hạn</p>}
     </header>
+    {Boolean(state.data?.length) && (
+      <div className="supTaskToolbar">
+        <div className="supTaskFilters" role="group" aria-label="Lọc nhiệm vụ khảo sát">
+          <button type="button" className="secondary" aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>
+            Tất cả ({allTasks.length})
+          </button>
+          <button type="button" className="secondary" aria-pressed={filter === 'priority'} onClick={() => setFilter('priority')}>
+            Cần ưu tiên ({priorityCount})
+          </button>
+          <button type="button" className="secondary" aria-pressed={filter === 'supplement'} onClick={() => setFilter('supplement')}>
+            Chờ bổ sung ({supplementCount})
+          </button>
+          <button type="button" className="secondary" aria-pressed={filter === 'due'} onClick={() => setFilter('due')}>
+            Gần / quá hạn ({nearDueCount})
+          </button>
+        </div>
+        <SearchInput
+          value={query}
+          onChange={setQuery}
+          placeholder="Tìm theo tên nhiệm vụ, người bay, mã…"
+          ariaLabel="Tìm nhiệm vụ khảo sát"
+        />
+      </div>
+    )}
     <ResourceState state={state} loading="Đang tải nhiệm vụ khảo sát…"/>
     {state.data?.length === 0 && <EmptyState title="Chưa có nhiệm vụ khảo sát.">
       Nhiệm vụ sẽ xuất hiện khi quản lý dự án phân công chuyến bay.
     </EmptyState>}
+    {state.data && state.data.length > 0 && filteredTasks.length === 0 && (
+      <EmptyState title="Không có nhiệm vụ khớp bộ lọc hiện tại.">
+        <button type="button" className="secondary" onClick={() => { setFilter('all'); setQuery(''); }}>
+          Xem tất cả nhiệm vụ
+        </button>
+      </EmptyState>
+    )}
     <div className="rgMediaGrid" ref={scope}>
-      {state.data?.map((task, idx) => {
-        const previewFrame = frames.length ? frames[idx % frames.length] : undefined;
-        const imgSrc = previewFrame ? `/api/v1/files/${encodeURIComponent(previewFrame.frameFileId)}/content` : undefined;
+      {filteredTasks.map(task => {
+        const previewFrame = frames.find(frame => frame.taskId === task.id);
         const href = workspaceHref(project, 'surveys/' + task.id);
+        const tone = isSupplement(task.status) ? 'issue' : isCompleted(task.status) ? 'ok' : task.status === 'SUBMITTED' ? 'wait' : 'neutral';
         return <MediaPreviewCard
           key={task.id}
-          href={href}
-          imageSrc={imgSrc}
+          kind="survey"
+          imageSrc={framePreviewSrc(previewFrame)}
+          pending={!framesState.data && !framesState.error}
           imageAlt={taskLabel(task)}
-          topLeft={<StatusPill tone={isCompleted(task.status) ? 'ok' : task.status === 'SUBMITTED' ? 'wait' : 'neutral'}>
-            {statusLabel(task.status)}
-          </StatusPill>}
-          topRight={<span className="rgMediaGlassPill">{previewFrame ? 'Ảnh bay AI' : 'Khảo sát drone'}</span>}
-          bottomLeft={task.dueAt ? <DeadlinePill at={task.dueAt} status={task.status} prefix="Hạn nộp"/> : undefined}
+          topRight={<span className="rgMediaGlassPill">Khảo sát drone</span>}
           title={<><Plane size={16} aria-hidden="true"/>{taskLabel(task)}</>}
           subtitle={`Người điều khiển: ${task.operatorDisplayName ?? 'Chưa phân công'}`}
-          meta={<span className="supTaskCodeChip">Mã <ShortId value={task.id} label="mã nhiệm vụ" disambiguate={dupIds} compact/></span>}
+          meta={<div className="supTaskOrderedMeta">
+            <StatusPill tone={tone}>{statusLabel(task.status)}</StatusPill>
+            {task.dueAt
+              ? <DeadlinePill at={task.dueAt} status={task.status} prefix="Hạn nộp"/>
+              : <span className="supTaskNoDue">Chưa có hạn nộp</span>}
+            <span className="supTaskCodeChip">Mã <ShortId value={task.id} label="mã nhiệm vụ" disambiguate={dupIds} compact/></span>
+          </div>}
           actions={<a className="secondary supTaskLink" href={href}>Mở nhiệm vụ <ArrowRight size={15} aria-hidden="true"/></a>}
         />;
       })}
@@ -80,26 +162,31 @@ export default function Detail({project,kind,id,occurrenceId}: {project:string;k
       <a className="recordLink" href={workspaceHref(project,'plan/'+id)}>Mở kế hoạch bay</a>
     </EmptyState>}
     {data && (!plan || !occurrenceId || occurrence) && <>
-      <article className="panel supTaskCard">
+      <article className={'panel supTaskCard' + (field ? ' supFieldTaskCard' : '')}>
         <header>
           <h2>Thông tin {occurrence ? 'lượt bay' : plan ? 'kế hoạch' : 'nhiệm vụ'}</h2>
           <StatusPill tone={isCompleted(currentStatus) ? 'ok' : currentStatus === 'SUBMITTED' ? 'wait' : 'neutral'}>
             {statusLabel(currentStatus)}
           </StatusPill>
         </header>
-        {dueOrStart && <div className="supTaskHighlight">
-          <DeadlinePill at={dueOrStart} prefix={plan ? 'Giờ bay dự kiến' : 'Hạn nộp'} status={currentStatus}/>
+        {field && <FieldPreview taskPath={path} task={id} submission={data.latestSubmissionId}/>}
+        <div className="supTaskHighlight" data-testid="task-due-once">
+          {dueOrStart
+            ? <DeadlinePill at={dueOrStart} prefix={plan ? 'Giờ bay dự kiến' : 'Hạn nộp'} status={currentStatus}/>
+            : <span className="supTaskNoDue">{plan ? 'Chưa có giờ bay dự kiến' : 'Chưa có hạn nộp'}</span>}
           <span className="supTaskCodeChip">{recordLabel} #{id.slice(0, 4)}</span>
-        </div>}
+        </div>
         <dl className="supTaskFacts">
           <div><dt>{recordLabel}</dt><dd><ShortId value={id} label={recordLabel.toLowerCase()}/></dd></div>
-          <div><dt>{plan ? 'Giờ bay dự kiến' : 'Hạn hoàn thành'}</dt><dd>{formatDateTime(dueOrStart)}</dd></div>
           {occurrence && <div><dt>Mã lượt bay</dt><dd><ShortId value={occurrence.id} label="mã lượt bay"/></dd></div>}
           {occurrence?.plannedEndAt && <div><dt>Giờ kết thúc dự kiến</dt><dd>{formatDateTime(occurrence.plannedEndAt)}</dd></div>}
           {!field && !plan && <div><dt>Người điều khiển</dt><dd>{operator ?? (operators.data === undefined && !operators.error ? 'Đang tải…' : data.operatorId
-            ? <ShortId value={data.operatorId} label="mã nhân sự"/> : 'Chưa có thông tin')}</dd></div>}
+            ? <ShortId value={data.operatorId} label="mã nhân sự"/> : 'Chưa phân công')}</dd></div>}
           {field && data.taskCode && <div><dt>Mã hiện trường</dt><dd><ShortId value={data.taskCode} label="mã hiện trường"/></dd></div>}
         </dl>
+        {!dueOrStart && !operator && !field && !plan && (
+          <p className="supTaskNoData">Hồ sơ hiện chưa đủ dữ liệu phân công hoặc hạn nộp từ kế hoạch khảo sát.</p>
+        )}
         {data.instructions && <p className="supTaskInstructions">{data.instructions}</p>}
       </article>
       {plan && data.occurrences?.length ? <section className="panel supTaskCard">
@@ -117,6 +204,7 @@ export default function Detail({project,kind,id,occurrenceId}: {project:string;k
 
 function Datasets({project,task}: {project:string;task:string}) {
   const state = useResource(task,signal => pages<Dataset>('/survey-tasks/'+task+'/datasets',signal));
+  const frames = useResource('surface-gallery/' + project, () => loadProjectSurfaceFrames(project));
   return <section className="stack supTaskDatasets">
     <h2>Các lượt nộp video</h2>
     <ResourceState state={state} loading="Đang tải lượt nộp video…"/>
@@ -126,6 +214,8 @@ function Datasets({project,task}: {project:string;task:string}) {
     {state.data?.map(dataset => <article className="panel supTaskCard" key={dataset.id}>
       <header><h3><Film size={18} aria-hidden="true"/>Lượt nộp {dataset.versionNo}</h3>
         <StatusPill>{statusLabel(dataset.integrityStatus)}</StatusPill></header>
+      <RecordPreview kind="video" compact alt="Khung hình của lượt nộp video" pending={!frames.data && !frames.error}
+        src={framePreviewSrc(frames.data?.frames.find(frame => frame.taskId === task && frame.datasetId === dataset.id))}/>
       <dl className="supTaskFacts">
         <div><dt>Thời điểm nộp</dt><dd>{formatDateTime(dataset.submittedAt)}</dd></div>
         <div><dt>Mã lượt nộp</dt><dd><ShortId value={dataset.id} label="mã lượt nộp"/></dd></div>
@@ -135,4 +225,22 @@ function Datasets({project,task}: {project:string;task:string}) {
       </a>
     </article>)}
   </section>;
+}
+
+function FieldPreview({taskPath, task, submission}: {taskPath: string; task: string; submission?: string}) {
+  const evidence = useResource(taskPath + '/submissions/' + (submission ?? ''), async signal => {
+    if (!submission) return null;
+    const row = await request<{id: string; taskId: string; evidence?: {fileId?: string; purpose: string}[]}>(
+      taskPath + '/submissions/' + encodeURIComponent(submission), {signal});
+    if (row.id !== submission || row.taskId !== task) return null;
+    const entries = row.evidence?.filter(item => item.fileId) ?? [];
+    const file = entries.find(item => item.purpose.toUpperCase() === 'AFTER') ?? entries[0];
+    if (!file?.fileId) return null;
+    const filePath = taskPath + '/evidence/' + encodeURIComponent(file.fileId);
+    const metadata = await request<{state: string; mediaType: string}>(filePath, {signal});
+    return metadata.state === 'VERIFIED' && metadata.mediaType.startsWith('image/') ? '/api/v1' + filePath + '/content' : null;
+  });
+  return <RecordPreview kind="field" compact src={evidence.data ?? undefined} alt="Ảnh minh chứng của nhiệm vụ hiện trường"
+    fallbackLabel={evidence.error ? 'Chưa tải được ảnh hiện trường' : undefined}
+    pending={Boolean(submission) && evidence.data === undefined && !evidence.error}/>;
 }

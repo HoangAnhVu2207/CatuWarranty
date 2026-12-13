@@ -1,11 +1,11 @@
 .group { --tg-h: 36px; --tg-gap: 2px; --tg-pad: 3px; --tg-radius: calc(var(--radius-control) - var(--tg-pad)); --tg-fill: color-mix(in oklab, var(--control-on) 11%, var(--surface)); isolation: isolate; display: inline-flex; max-width: 100%; align-items: center; gap: var(--tg-gap); padding: var(--tg-pad); border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface); }
-.sm { --tg-h: 28px; }
-.md { --tg-h: 36px; }
+.sm { --tg-h: 34px; }
+.md { --tg-h: 38px; }
 .group[aria-disabled="true"] { opacity: .52; }
 :global(:root[data-theme="dark"]) .group { --tg-fill: color-mix(in oklab, var(--control-on) 14%, var(--surface)); }
 
-.item { position: relative; display: inline-flex; min-width: var(--tg-h); height: var(--tg-h); flex: 0 0 auto; align-items: center; justify-content: center; border: 0; border-radius: var(--tg-radius); padding: 0 10px; background: transparent; color: var(--text-secondary); font: inherit; font-size: var(--text-sm); font-weight: 500; line-height: 1; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: color var(--duration-fast) var(--ease-standard), background-color var(--duration-fast) var(--ease-standard); }
-.sm .item { padding: 0 8px; font-size: var(--text-xs); }
+.item { position: relative; display: inline-flex; min-width: var(--tg-h); min-height: var(--tg-h); flex: 0 0 auto; align-items: center; justify-content: center; border: 0; border-radius: var(--tg-radius); padding: 4px 10px; background: transparent; color: var(--text-secondary); font: inherit; font-size: var(--rg-text-status, 0.875rem); font-weight: 500; line-height: var(--rg-leading-control, 1.35); white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; transition: color var(--duration-fast) var(--ease-standard), background-color var(--duration-fast) var(--ease-standard); }
+.sm .item { padding: 4px 10px; font-size: var(--rg-text-status, 0.875rem); }
 .item:disabled { cursor: not-allowed; opacity: .45; }
 @media (hover: hover) and (pointer: fine) {
   .item:hover:not(:disabled) { color: var(--foreground); }

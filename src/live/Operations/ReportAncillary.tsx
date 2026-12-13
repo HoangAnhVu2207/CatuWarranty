@@ -1,15 +1,19 @@
-import {useEffect,useRef,useState,type FormEvent,type ReactNode} from 'react';
+import {useEffect,useId,useLayoutEffect,useRef,useState,type FormEvent,type ReactNode} from 'react';
+import {Alert} from '@/components/arc/alert/alert';
 import {request,writeJson} from '../core/http';
 import {useCheckedCommand} from '../core/useCheckedCommand';
 import {usePreviewConfig} from '../core/preview';
 import {dateTime,useResource,type Resource} from '../core/resource';
-import {EmptyState,ResourceState} from '../shared/ResourceState/ResourceState';
+import {EmptyState,ResourceState,type ResourceErrorMessages} from '../shared/ResourceState/ResourceState';
 import {ShortId,StatusPill} from '../shared/RecordMeta/RecordMeta';
 import {LockHint} from '../shared/LockHint/LockHint';
-import {statusLabel} from '../core/labels';
+import {defectName,formatDateTime,statusLabel} from '../core/labels';
+import {workspaceHref} from '../core/navigation';
+import {readEntryContext,writeEntryContext} from '../core/scrollHistory';
 import {ReportPager} from './ReportDetails';
 import {exportStatus,guid,number,reportReason,type Page} from './reporting.api';
 import {DefectStatisticsForm} from './DefectStatisticsForm';
+import {useProjectFiles} from '../pm/shared/useProjectOptions';
 
 type CatalogEntry = {code:string; name:string; description?:string; isActive:boolean; version:string};
 type CatalogInput = {code:string; name:string; description:string; isActive:boolean; reason:string; version?:string};
@@ -92,13 +96,26 @@ function Catalog() {
     <ResourceState state={state} loading="Đang tải danh mục công ty…"/>
     {notice && <p className="reportSuccess" role="status">{notice}</p>}
     {state.data?.length===0 && <EmptyState title="Danh mục chưa có loại khiếm khuyết."/>}
-    {state.data?.map(row=><div className="reportTableRow" key={row.code}>
-      <div><strong>{row.name}</strong><div className="recordFacts">{row.code} <StatusPill>{row.isActive?'Đang áp dụng':'Ngừng áp dụng'}</StatusPill></div>
-        {row.description && <p className="recordFacts">{row.description}</p>}
-      </div>
-      {capabilities.manageAncillary && <button type="button" className="secondary" aria-label={'Sửa loại '+row.code}
-        onClick={()=>{setEditing(row);setNotice('');}}>Sửa</button>}
-    </div>)}
+    {!capabilities.manageAncillary && <LockHint compact
+      title="Danh mục khiếm khuyết đang ở chế độ chỉ đọc"
+      reason="Tài khoản hiện tại chỉ tra cứu danh mục tiếng Việt và mã đối chiếu song ngữ."
+      solution="Cần quyền quản trị danh mục để thêm hoặc chỉnh sửa loại khiếm khuyết."/>}
+    {state.data?.map(row=>{
+      const vi = defectName(row.code);
+      const primary = vi && vi !== row.code && vi !== 'Chưa phân loại' ? vi : row.name;
+      return <div className="reportTableRow" key={row.code}>
+        <div><strong>{primary}</strong>
+          <div className="recordFacts">
+            <span>Mã chuẩn: <code>{row.code}</code></span>
+            {row.name && row.name !== primary && <span>Đối chiếu: {row.name}</span>}
+            <StatusPill>{row.isActive?'Đang áp dụng':'Ngừng áp dụng'}</StatusPill>
+          </div>
+          {row.description && <p className="recordFacts">{row.description}</p>}
+        </div>
+        {capabilities.manageAncillary && <button type="button" className="secondary" aria-label={'Sửa loại '+row.code}
+          onClick={()=>{setEditing(row);setNotice('');}}>Sửa</button>}
+      </div>;
+    })}
     {capabilities.manageAncillary && editing && <CatalogForm key={editing==='new'?editing:editing.version}
       entry={editing==='new'?undefined:editing} cancel={()=>setEditing(undefined)}
       refresh={()=>{setEditing(undefined);state.retry();}}
@@ -163,17 +180,26 @@ function CommandButtons({status,label,retry,refresh,children}: {
   </>;
 }
 
-function IdLookup({label,button,initial,onSelect}: {label:string; button:string; initial?:string; onSelect:(id:string)=>void}) {
+function IdLookup({label,button,initial,focusId,onSelect}: {label:string; button:string; initial?:string; focusId?:string; onSelect:(id:string)=>void}) {
+  const errorId = useId();
+  const [value,setValue] = useState(initial ?? '');
   const [error,setError] = useState('');
-  return <form className="recordActions reportLookup" onSubmit={event=>{
+  useEffect(() => {
+    setValue(initial ?? '');
+    setError('');
+  }, [initial]);
+  return <form className="recordActions reportLookup" noValidate onSubmit={event=>{
     event.preventDefault();
-    const id = clean(new FormData(event.currentTarget),'id').toLowerCase();
-    if (!guid.test(id)) {setError('Nhập đầy đủ mã UUID.');return;}
+    const id = value.trim().toLowerCase();
+    if (!guid.test(id)) {setError('Vui lòng nhập đúng định dạng mã tra cứu.');return;}
     setError('');onSelect(id);
   }}>
-    <label>{label}<input name="id" required placeholder="UUID" autoComplete="off" defaultValue={initial}/></label>
+    <label>{label}<input name="id" required placeholder="Nhập mã tra cứu…" autoComplete="off" value={value}
+      aria-invalid={Boolean(error)} aria-describedby={error ? errorId : undefined}
+      onChange={event=>{setValue(event.target.value);if (error) setError('');}}
+      data-scroll-focus-id={focusId}/></label>
     <button type="submit" className="secondary">{button}</button>
-    {error && <p className="reportIssue" role="alert">{error}</p>}
+    {error && <p id={errorId} className="reportIssue" role="alert">{error}</p>}
   </form>;
 }
 
@@ -181,9 +207,9 @@ function RetentionInfo({item}: {item:EvaluationItem}) {
   return <div className="stack reportRetentionInfo">
     <div className="recordFacts"><StatusPill>{eligibilityLabel(item.eligibility)}</StatusPill>
       {!item.isCurrent && <span>Cần đánh giá lại</span>}
-      {item.eligibleAfter && <span>Xem xét sau {dateTime(item.eligibleAfter)}</span>}
+      {item.eligibleAfter && <span>Xem xét sau <strong className="reportStatValue">{formatDateTime(item.eligibleAfter)}</strong></span>}
     </div>
-    {item.reasonCodes.length>0 && <p className="recordFacts">{item.reasonCodes.map(reportReason).join(' · ')}</p>}
+    {item.reasonCodes.length>0 && <p className="recordFacts reportReasonNote">{[...new Set(item.reasonCodes.map(reportReason))].join(' · ')}</p>}
   </div>;
 }
 
@@ -216,23 +242,102 @@ function BasisForm({record,project,refresh,saved}: {record:FileView; project:str
   </form>;
 }
 
+const retentionFileErrorMessages: ResourceErrorMessages = {
+  403: {
+    title: 'Bạn chưa được cấp quyền xem lưu giữ tệp này',
+    description: 'Tệp này nằm ngoài phạm vi dự án hoặc vai trò hiện tại của bạn.',
+  },
+  404: {
+    title: 'Không tìm thấy tệp lưu giữ',
+    description: 'Tệp không tồn tại trong dự án đang chọn hoặc đã bị gỡ khỏi danh mục.',
+  },
+  500: {
+    title: 'Chưa tải được tình trạng lưu giữ tệp',
+    description: 'Không đọc được dữ liệu lưu giữ từ máy chủ. Vui lòng thử tải lại.',
+  },
+};
+
 function RetentionFile({project,id,state,refreshed}: {project:string; id:string; state:Resource<FileView | null>; refreshed:number}) {
   const {capabilities} = usePreviewConfig();
   const [verified,setVerified] = useState<{revision:FileView; refreshed:number}>();
+  const retryFocusPending = useRef(false);
+  const retryAbortCleanup = useRef<(() => void) | null>(null);
   const revision = verified?.refreshed===refreshed ? verified.revision : undefined;
   const record = state.data && (revision ?? state.data);
+  const exportsHref = workspaceHref(project, 'reports') + '?tab=exports';
+
+  const clearRetryAbort = () => {
+    retryAbortCleanup.current?.();
+    retryAbortCleanup.current = null;
+  };
+
+  useEffect(() => () => {
+    retryFocusPending.current = false;
+    clearRetryAbort();
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!retryFocusPending.current) return;
+    if (record === undefined && !state.error) return;
+    retryFocusPending.current = false;
+    clearRetryAbort();
+    if (document.querySelector('[role="dialog"]')) return;
+    const active = document.activeElement;
+    if (active && active !== document.body && active !== document.documentElement) return;
+    const target = document.getElementById('report-retention-title');
+    if (target && target.getClientRects().length) {
+      target.focus({preventScroll: true});
+    }
+  }, [record, state.error]);
+
+  const handleRetry = () => {
+    clearRetryAbort();
+    retryFocusPending.current = true;
+    const abort = () => {
+      retryFocusPending.current = false;
+      clearRetryAbort();
+    };
+    const onWheel = (event: WheelEvent) => { if (event.isTrusted) abort(); };
+    const onPointerDown = (event: PointerEvent) => { if (event.isTrusted) abort(); };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.isTrusted && (event.key === 'Tab' || event.ctrlKey || event.metaKey)) abort();
+    };
+    window.addEventListener('wheel', onWheel, {passive: true});
+    window.addEventListener('pointerdown', onPointerDown, {capture: true, passive: true});
+    window.addEventListener('keydown', onKeyDown, {capture: true, passive: true});
+    retryAbortCleanup.current = () => {
+      window.removeEventListener('wheel', onWheel);
+      window.removeEventListener('pointerdown', onPointerDown, true);
+      window.removeEventListener('keydown', onKeyDown, true);
+    };
+    state.retry();
+  };
+
   return <section className="reportInset stack" aria-label="Tình trạng lưu giữ tệp">
-    <ResourceState state={state} loading="Đang đối chiếu tệp với dự án…"/>
+    <ResourceState
+      state={{...state, retry: handleRetry}}
+      loading="Đang đối chiếu tệp với dự án…"
+      backHref={state.statusCode === 404 ? exportsHref : undefined}
+      backLabel="Về tệp đã xuất"
+      messages={retentionFileErrorMessages}
+    />
     {record && <>
       <div className="recordFacts"><ShortId value={id} label="mã tệp"/>
         <StatusPill>{record.inventoryComplete?'Đã đối chiếu nguồn':'Chưa đủ nguồn'}</StatusPill>
-        <span>{record.activeHoldCount} lệnh giữ đang áp dụng</span>
+        <span><strong className="reportStatValue">{number.format(record.activeHoldCount)}</strong> lệnh giữ đang áp dụng</span>
       </div>
       <RetentionInfo item={record.evaluation}/>
-      {record.inventoryReasonCodes.length>0 && <p className="recordFacts">{record.inventoryReasonCodes.map(reportReason).join(' · ')}</p>}
-      {record.applicableObligations.length>0 && <div><strong>Nghĩa vụ bảo hành</strong><ul className="reportList">
+      {!record.inventoryComplete && <p className="recordFacts reportReasonNote">
+        Nguồn đối chiếu chưa hoàn chỉnh nên chưa thể xác nhận căn cứ lưu giữ.
+      </p>}
+      {record.inventoryReasonCodes.length>0 && <p className="recordFacts reportReasonNote">{[...new Set(record.inventoryReasonCodes.map(reportReason))].join(' · ')}</p>}
+      {!capabilities.manageAncillary && <LockHint compact
+        title="Xác nhận căn cứ lưu giữ đang khóa"
+        reason="Phiên hiện tại ở chế độ chỉ đọc nên không thể gửi xác nhận căn cứ lưu giữ."
+        solution="Dùng tài khoản có quyền quản trị lưu giữ để xác nhận căn cứ cho tệp này."/>}
+      {record.applicableObligations.length>0 && <div className="stack reportObligations"><strong className="reportObligationsHead">Nghĩa vụ bảo hành ({number.format(record.applicableObligations.length)})</strong><ul className="reportList">
         {record.applicableObligations.map(row=><li key={row.id}><ShortId value={row.id} label="mã kỳ bảo hành"/>
-          <span>Đến {row.warrantyEndDate.split('-').reverse().join('/')}</span>
+          <span className="reportObligationDate">Đến {row.warrantyEndDate.split('-').reverse().join('/')}</span>
         </li>)}
       </ul></div>}
       {revision?.basisHeadId===record.basisHeadId && revision && <p className="reportSuccess" role="status">
@@ -303,6 +408,10 @@ function Evaluations({project,file,onFile}: {project:string; file?:string; onFil
     result=>{setSelected(result.id);setCursors([]);state.retry();},
   );
   return <div className="stack reportInner">
+    {!capabilities.manageAncillary && file && <LockHint compact
+      title="Đánh giá lưu giữ tệp đang khóa"
+      reason="Phiên hiện tại đang ở chế độ chỉ đọc nên không thể khởi chạy lượt đánh giá mới."
+      solution="Dùng tài khoản có quyền quản trị lưu giữ để chạy đánh giá lưu giữ tệp."/>}
     {capabilities.manageAncillary && file && <form className="recordActions" onSubmit={event=>{
       event.preventDefault();void command.execute(file);
     }}>
@@ -350,6 +459,10 @@ function HoldDetails({hold,project,refresh,saved}: {hold:Hold; project:string; r
     </div>
     <p>{hold.reason}</p><p className="recordFacts">Lập ngày {dateTime(hold.createdAt)}
       {hold.releasedAt && ' · Gỡ ngày '+dateTime(hold.releasedAt)}</p>
+    {!capabilities.manageAncillary && hold.state==='ACTIVE' && <LockHint compact
+      title="Gỡ lệnh phong tỏa đang khóa"
+      reason="Phiên hiện tại đang ở chế độ chỉ đọc."
+      solution="Dùng tài khoản có quyền quản trị lưu giữ để gỡ lệnh phong tỏa."/>}
     {capabilities.manageAncillary && hold.state==='ACTIVE' && <form className="reportForm stack" aria-label="Gỡ lệnh giữ" onSubmit={event=>{
       event.preventDefault();void command.execute(clean(new FormData(event.currentTarget),'reason'));
     }}>
@@ -360,14 +473,23 @@ function HoldDetails({hold,project,refresh,saved}: {hold:Hold; project:string; r
   </section>;
 }
 
-function Holds({project,file,synced}: {project:string; file?:string; synced:()=>void}) {
+function Holds({project,projectName,file,synced}: {project:string; projectName?:string; file?:string; synced:()=>void}) {
   const {capabilities} = usePreviewConfig();
   const [creating,setCreating] = useState(false);
+  const [scopeType,setScopeType] = useState<'PROJECT' | 'FILE'>(file ? 'FILE' : 'PROJECT');
+  const [fileInput,setFileInput] = useState(file ?? '');
+  const [holdReason,setHoldReason] = useState('');
+  const [scopeError,setScopeError] = useState('');
   const [selected,setSelected] = useState<string>();
   const [changed,setChanged] = useState<Hold>();
   const [notice,setNotice] = useState('');
+  const {options: projectFiles, loading: filesLoading} = useProjectFiles(project);
+  useEffect(() => {
+    if (file) { setFileInput(file); setScopeType('FILE'); }
+  }, [file]);
   const state = useResource(selected ? project+'/hold/'+selected : '',signal=>selected?readHold(project,selected,signal):Promise.resolve(null));
   const hold = changed?.id===selected ? changed : state.data;
+  const resolvedTargetId = scopeType === 'FILE' ? fileInput.trim() : project;
   const command = useCheckedCommand(
     (input:{scopeType:'FILE' | 'PROJECT';scopeId:string;reason:string},key)=>writeJson<Hold>(holdsPath,'POST',JSON.stringify(input),key),
     async (receipt,input)=>{
@@ -378,7 +500,7 @@ function Holds({project,file,synced}: {project:string; file?:string; synced:()=>
       }
       return current;
     },
-    result=>{setCreating(false);setChanged(result);setSelected(result.id);setNotice('Đã đọc lại lệnh giữ đang áp dụng.');synced();},
+    result=>{setCreating(false);setHoldReason('');setChanged(result);setSelected(result.id);setNotice('Đã đọc lại lệnh giữ đang áp dụng.');synced();},
   );
   return <section className="reportInner stack">
     <IdLookup label="Mã lệnh giữ" button="Tra lệnh giữ" onSelect={id=>{setChanged(undefined);setSelected(id);setNotice('');if (id===selected) state.retry();}}/>
@@ -390,17 +512,59 @@ function Holds({project,file,synced}: {project:string; file?:string; synced:()=>
     {capabilities.manageAncillary ? (creating
       ? <form className="reportForm stack" aria-label="Tạo lệnh giữ" onSubmit={event=>{
         event.preventDefault();
-        const fields = new FormData(event.currentTarget);
-        const scopeType = clean(fields,'scope')==='FILE'?'FILE':'PROJECT';
-        const scopeId = scopeType==='FILE'?file:project;
-        if (scopeId) void command.execute({scopeType,scopeId,reason:clean(fields,'reason')});
+        setScopeError('');
+        if (scopeType === 'FILE' && !guid.test(resolvedTargetId)) {
+          setScopeError('Vui lòng nhập đúng định dạng mã tệp cần áp dụng phong tỏa.');
+          return;
+        }
+        if (resolvedTargetId && holdReason.trim()) {
+          void command.execute({scopeType,scopeId:resolvedTargetId,reason:holdReason.trim()});
+        }
       }}>
         <fieldset disabled={command.status.busy || command.status.unresolved}>
-          <label>Phạm vi lệnh giữ<select name="scope" defaultValue={file?'FILE':'PROJECT'}>
-            <option value="PROJECT">Dự án đang mở</option>{file && <option value="FILE">Tệp #{file.slice(0,4)}</option>}
-          </select></label>
-          <label>Lý do tạo lệnh giữ<textarea name="reason" required maxLength={2000}/></label>
+          <label>Loại đối tượng phong tỏa
+            <select name="scope" value={scopeType} onChange={e => { setScopeType(e.target.value === 'FILE' ? 'FILE' : 'PROJECT'); setScopeError(''); }}>
+              <option value="PROJECT">Toàn bộ dự án đang mở</option>
+              <option value="FILE">Tệp minh chứng cụ thể</option>
+            </select>
+          </label>
+          {scopeType === 'FILE' && (
+            <>
+              <label>Chọn tệp hợp lệ trong dự án
+                <select
+                  value={projectFiles.some(f => f.id === fileInput.trim()) ? fileInput.trim() : ''}
+                  onChange={e => { setFileInput(e.target.value); setScopeError(''); }}
+                  disabled={filesLoading}
+                >
+                  <option value="">
+                    {filesLoading
+                      ? 'Đang tải danh sách tệp…'
+                      : projectFiles.length > 0
+                        ? `— Chọn tệp của dự án (${projectFiles.length} tệp) —`
+                        : '— Chưa có tệp bàn giao / xuất nào —'}
+                  </option>
+                  {projectFiles.map(f => <option key={f.id} value={f.id}>{f.label}</option>)}
+                </select>
+              </label>
+            </>
+          )}
+          <label>Căn cứ &amp; lý do áp dụng lệnh phong tỏa
+            <textarea name="reason" value={holdReason} onChange={e => setHoldReason(e.target.value)} required maxLength={2000}
+              placeholder="Ghi rõ căn cứ thanh tra, tranh chấp hoặc yêu cầu bảo toàn chứng cứ…"/>
+          </label>
         </fieldset>
+        {scopeError && <p className="projectFieldError" role="alert">{scopeError}</p>}
+        <div className="legalHoldConfirmCard" data-scope-type={scopeType} data-target-id={resolvedTargetId || 'missing'} aria-label="Xác nhận đối tượng phong tỏa">
+          <strong>Xác nhận phạm vi trước khi áp dụng</strong>
+          <dl className="legalHoldConfirmRows">
+            <div><dt>Loại đối tượng:</dt><dd>{scopeType === 'PROJECT' ? 'Toàn bộ dự án' : 'Tệp minh chứng cụ thể'}</dd></div>
+            <div><dt>Đối tượng đang tác động:</dt><dd>{scopeType === 'PROJECT'
+              ? <>{projectName || 'Dự án đang mở'} <ShortId value={project} label="mã dự án" compact/></>
+              : guid.test(resolvedTargetId) ? <ShortId value={resolvedTargetId} label="mã tệp" compact/> : 'Chưa nhập mã tệp hợp lệ'}</dd></div>
+            <div><dt>Căn cứ áp dụng:</dt><dd>{holdReason.trim() || 'Chưa nhập căn cứ áp dụng'}</dd></div>
+            <div><dt>Quyền thực hiện:</dt><dd>Đủ quyền thiết lập và gỡ lệnh phong tỏa pháp lý</dd></div>
+          </dl>
+        </div>
         <CommandButtons label="Áp dụng lệnh giữ" status={command.status} retry={()=>void command.execute()}>
           <button type="button" className="secondary" onClick={()=>setCreating(false)} disabled={command.status.busy}>Đóng biểu mẫu</button>
         </CommandButtons>
@@ -408,20 +572,19 @@ function Holds({project,file,synced}: {project:string; file?:string; synced:()=>
       : <button type="button" className="primary recordLink" onClick={()=>setCreating(true)}>Thiết lập lệnh phong tỏa mới</button>)
       : <LockHint compact
           title="Thiết lập / Gỡ lệnh phong tỏa pháp lý đang khóa"
-          reason="Phiên hiện tại đang chạy chế độ chỉ đọc nên không gửi lệnh ghi lên hệ thống lưu giữ."
-          solution="Mở môi trường cho phép ghi (không dùng cờ --read-only) để tạo hoặc gỡ lệnh phong tỏa pháp lý."
+          reason="Phiên hiện tại đang ở chế độ chỉ đọc nên không thể tạo hoặc gỡ lệnh phong tỏa."
+          solution="Đăng nhập bằng tài khoản có quyền quản trị lưu giữ để thực hiện thao tác này."
         />}
   </section>;
 }
 
-export function LegalHoldPanel({project,file}: {project:string; file?:string}) {
-  const [tick,setTick] = useState(0);
-  return <div className="stack reportInner" key={tick}>
+export function LegalHoldPanel({project,projectName,file}: {project:string; projectName?:string; file?:string}) {
+  return <div className="stack reportInner">
     <div className="legalHoldIntro">
-      <h3>Phong tỏa pháp lý (Legal Hold)</h3>
+      <h3>Phong tỏa pháp lý</h3>
       <p className="recordFacts">Thiết lập lệnh giữ để khóa hủy/xóa tệp hoặc toàn bộ hồ sơ dự án khi có thanh tra, tranh chấp hoặc yêu cầu bảo toàn chứng cứ.</p>
     </div>
-    <Holds project={project} file={file} synced={()=>setTick(v=>v+1)}/>
+    <Holds project={project} projectName={projectName} file={file} synced={()=>{}}/>
   </div>;
 }
 
@@ -429,31 +592,125 @@ export function DefectCatalogPanel() {
   return <Catalog/>;
 }
 
-export function RetentionPanel({project,initialFile}: {project:string; initialFile?:string}) {
+interface RetentionLookupContext {
+  project: string;
+  fileId: string;
+}
+
+function readScopedRetentionLookup(project: string): string | undefined {
+  const ctx = readEntryContext<RetentionLookupContext>('retentionLookup');
+  if (!ctx || ctx.project !== project) return undefined;
+  return typeof ctx.fileId === 'string' && guid.test(ctx.fileId) ? ctx.fileId : undefined;
+}
+
+export function RetentionPanel({
+  project,
+  initialFile,
+  autoFocusHeading = false,
+  canAutoFocusHeading,
+  onHeadingFocused,
+  onFileRouteSync,
+  focusSeq = 0,
+  hideDuplicateHolds = false,
+}: {
+  project: string;
+  initialFile?: string;
+  autoFocusHeading?: boolean;
+  canAutoFocusHeading?: () => boolean;
+  onHeadingFocused?: () => void;
+  onFileRouteSync?: (fileId: string) => void;
+  focusSeq?: number;
+  hideDuplicateHolds?: boolean;
+}) {
   const heading = useRef<HTMLHeadingElement>(null);
-  const [file,setFile] = useState<string|undefined>(initialFile && guid.test(initialFile) ? initialFile : undefined);
+  const skipNextInitialFocus = useRef(false);
+  const normalizedInitial = initialFile?.trim().toLowerCase();
+  const initialValid = normalizedInitial && guid.test(normalizedInitial) ? normalizedInitial : undefined;
+  const invalidInitial = Boolean(normalizedInitial && !initialValid);
+  const resolveInitialFile = () => initialValid ?? (invalidInitial ? undefined : readScopedRetentionLookup(project));
+  const [file,setFile] = useState<string|undefined>(resolveInitialFile);
+  const [dismissedInvalidUrl,setDismissedInvalidUrl] = useState(false);
   const [refresh,setRefresh] = useState(0);
+  useEffect(() => {
+    setFile(initialValid ?? (invalidInitial ? undefined : readScopedRetentionLookup(project)));
+    setDismissedInvalidUrl(false);
+  }, [project, initialFile, initialValid, invalidInitial]);
   const state = useResource(file ? project+'/'+file+'/retention/'+refresh : '',signal=>file?readRetentionFile(project,file,signal):Promise.resolve(null));
   const scopedFile = state.data?.fileId;
   const change = () => setRefresh(value=>value+1);
-  const choose = (id:string) => {setFile(id);change();};
-  useEffect(()=>{
-    if (!initialFile) return;
-    const frame = requestAnimationFrame(()=>{
-      heading.current?.focus({preventScroll:true});
-      heading.current?.scrollIntoView({block:'start'});
-    });
-    return ()=>cancelAnimationFrame(frame);
-  },[initialFile]);
+  const choose = (id:string) => {
+    setDismissedInvalidUrl(true);
+    setFile(id);
+    change();
+    writeEntryContext<RetentionLookupContext>('retentionLookup', {project, fileId: id});
+    if (onFileRouteSync && normalizedInitial !== id) {
+      skipNextInitialFocus.current = true;
+      onFileRouteSync(id);
+    }
+  };
+  const showInvalidUrl = invalidInitial && !dismissedInvalidUrl && !file;
+  const exportsHref = workspaceHref(project, 'reports') + '?tab=exports';
+  useLayoutEffect(() => {
+    if (skipNextInitialFocus.current) {
+      skipNextInitialFocus.current = false;
+      return;
+    }
+    if (!initialFile || !autoFocusHeading || !heading.current) return;
+    if (canAutoFocusHeading && !canAutoFocusHeading()) return;
+    if (document.querySelector('[role="dialog"]')) return;
+    const active = document.activeElement as HTMLElement | null;
+    if (active && active !== document.body && active !== heading.current && active.closest('.systemAdminPage')
+      && active.matches('a[href], button, input, select, textarea, [role="tab"]')) {
+      return;
+    }
+    heading.current.focus({preventScroll: true});
+    onHeadingFocused?.();
+  }, [initialFile, autoFocusHeading, focusSeq, canAutoFocusHeading, onHeadingFocused]);
   return <div className="stack reportInner">
     <section className="stack reportInset" aria-labelledby="report-retention-title">
-      <h3 ref={heading} id="report-retention-title" tabIndex={-1}>Lưu giữ tệp dự án</h3>
-      <IdLookup key={file} label="Mã tệp" button="Tra lưu giữ" initial={file} onSelect={choose}/>
+      <h3 ref={heading} id="report-retention-title" data-scroll-focus-id="report-retention-title" tabIndex={-1}>Lưu giữ tệp dự án</h3>
+      <RetentionFileQuickPicker project={project} selected={file} onSelect={choose}/>
+      <IdLookup label="Hoặc nhập mã tệp" button="Tra lưu giữ" initial={file} focusId="retention-file-input" onSelect={choose}/>
+      {showInvalidUrl && <Alert tone="danger" title="Liên kết không hợp lệ" className="resourceErrorAlert">
+        <div className="resourceErrorBody">
+          <div className="resourceHelp">Liên kết tra lưu giữ không hợp lệ. Hãy nhập mã tệp hoặc mở lại từ Tệp đã xuất.</div>
+          <div className="resourceActions">
+            <a className="secondary" href={exportsHref}>Về tệp đã xuất</a>
+          </div>
+        </div>
+      </Alert>}
+      {!file && !showInvalidUrl && <EmptyState title="Chưa chọn tệp để tra lưu giữ.">
+        Nhập mã tệp dự án hoặc mở từ Tệp đã xuất để đối chiếu trạng thái lưu giữ.
+      </EmptyState>}
       {file && <RetentionFile key={file} project={project} id={file} state={state} refreshed={refresh}/>}
     </section>
     <Disclosure title="Các lượt đánh giá lưu giữ"><Evaluations project={project} file={scopedFile} onFile={choose}/></Disclosure>
-    <Disclosure title="Lệnh giữ hồ sơ"><Holds project={project} file={scopedFile} synced={change}/></Disclosure>
+    {!hideDuplicateHolds && <Disclosure title="Lệnh giữ hồ sơ"><Holds project={project} file={scopedFile} synced={change}/></Disclosure>}
   </div>;
+}
+
+function RetentionFileQuickPicker({project, selected, onSelect}: {project: string; selected?: string; onSelect: (id: string) => void}) {
+  const {options, loading} = useProjectFiles(project);
+  return (
+    <label className="reportLookupField">
+      <span>Chọn tệp dự án để tra nhanh</span>
+      <select
+        aria-label="Chọn tệp dự án để tra lưu giữ"
+        value={selected && options.some(o => o.id === selected) ? selected : ''}
+        onChange={e => { if (e.target.value) onSelect(e.target.value); }}
+        disabled={loading}
+      >
+        <option value="">
+          {loading
+            ? 'Đang tải danh sách tệp…'
+            : options.length > 0
+              ? `— Chọn từ ${options.length} tệp hợp lệ trong dự án —`
+              : '— Chưa có tệp bàn giao / tệp xuất nào —'}
+        </option>
+        {options.map(o => <option key={o.id} value={o.id}>{o.label}</option>)}
+      </select>
+    </label>
+  );
 }
 
 export function ReportAncillary({project,initialFile}: {project:string; initialFile?:string}) {

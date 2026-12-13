@@ -1,0 +1,159 @@
+.pmCoordPage {
+  min-width: 0;
+
+  .rgTableWrap,
+  .rgTableScroll {
+    min-width: 0;
+  }
+
+  .rgTableScroll {
+    overflow-x: auto;
+  }
+}
+
+.pmCoordCard {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  padding: clamp(14px, 2vw, 20px);
+  background: var(--surface, #ffffff);
+  border: 1px solid var(--border, #e7dfd5);
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+
+  h2,
+  h3,
+  p,
+  dl {
+    margin: 0;
+  }
+
+  h2 {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 1.05rem;
+    font-weight: 700;
+  }
+}
+
+.pmCoordHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 14px;
+}
+
+.pmCoordNotice {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--ok, #15803d) 30%, transparent);
+  background: color-mix(in srgb, var(--ok, #15803d) 9%, transparent);
+  color: var(--ok, #15803d);
+  font-size: 0.92rem;
+  font-weight: 500;
+}
+
+.pmCoordError {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--danger, #b91c1c) 30%, transparent);
+  background: color-mix(in srgb, var(--danger, #b91c1c) 9%, transparent);
+  color: var(--danger, #b91c1c);
+  font-size: 0.9rem;
+}
+
+.pmCoordForm {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+
+  fieldset {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+    gap: 12px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    min-width: 0;
+  }
+
+  label {
+    display: grid;
+    gap: 5px;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--ink, #292524);
+    min-width: 0;
+  }
+
+  input,
+  select,
+  textarea {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    padding: 8px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--line, #d6cec4);
+    background: var(--surface, #ffffff);
+    color: var(--ink, #292524);
+    font: inherit;
+    font-weight: 400;
+  }
+
+  .pmCoordFullSpan {
+    grid-column: 1 / -1;
+  }
+}
+
+.pmCoordActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.pmCoordFacts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: 12px;
+
+  dt {
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--muted, #57534e);
+  }
+
+  dd {
+    margin: 4px 0 0;
+    font-weight: 600;
+  }
+}
+
+.pmCoordMono {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.pmCoordInlineBox {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border, #e7dfd5);
+  background: var(--bg-soft, #faf7f2);
+  min-width: 0;
+}
+
+.pmCoordReasonList {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+  font-size: 0.9rem;
+  color: var(--muted, #57534e);
+}

@@ -25,7 +25,7 @@ export function AppUserGuideButton({project}: {project: string}) {
       <Button type="button" variant="secondary" size="sm" className="supGuideTrigger"
         aria-label="Hướng dẫn sử dụng ứng dụng" title="Hướng dẫn sử dụng ứng dụng">
         <HelpCircle size={16} aria-hidden="true"/>
-        <span>Hướng dẫn</span>
+        <span className="supGuideTriggerLabel">Hướng dẫn</span>
       </Button>
     </DrawerTrigger>
     <DrawerContent
@@ -61,7 +61,7 @@ export function AppUserGuideButton({project}: {project: string}) {
             </li>
             <li>
               <strong>3. Xử lý cấp bách, phản ánh &amp; đồng bộ ngoại tuyến</strong>
-              <p>Kiểm tra hạng mục <b>Fast Track</b>, nghĩa vụ an toàn tạm thời và yêu cầu tiếp nhận/quá hạn SLA tại <b>Xử lý cấp bách &amp; An toàn</b>. Phân loại phản ánh mới tại <b>Tiếp nhận phản ánh</b> và cấp/thu hồi quyền bàn giao tại <b>Điều phối ngoại tuyến</b>.</p>
+              <p>Kiểm tra hạng mục <b>Sửa chữa cấp bách</b>, nghĩa vụ an toàn tạm thời, yêu cầu <b>Chờ tiếp nhận</b> và nghĩa vụ <b>Quá hạn</b> tại <b>Xử lý cấp bách &amp; An toàn</b>. Phân loại phản ánh mới tại <b>Tiếp nhận phản ánh</b> và cấp/thu hồi quyền bàn giao tại <b>Điều phối ngoại tuyến</b>.</p>
               <div className="guideBtnRow">
                 {project && <Button type="button" variant="secondary" size="sm" onClick={() => go('urgent')}>Xử lý cấp bách <ArrowRight size={14}/></Button>}
                 {project && <Button type="button" variant="secondary" size="sm" onClick={() => go('cases')}>Tiếp nhận phản ánh <ArrowRight size={14}/></Button>}
@@ -126,7 +126,7 @@ export function AppUserGuideButton({project}: {project: string}) {
           </div>}
 
           {tab === 'groups' && <div className="guideGroups">
-            <div><h4>1. Điều hành &amp; Phê duyệt</h4><p>Trung tâm Nghiệm thu (5 tab), Xử lý cấp bách &amp; An toàn (3 tab), Lịch khảo sát, Tiếp nhận phản ánh (2 tab).</p></div>
+            <div><h4>1. Điều hành &amp; Phê duyệt</h4><p>Trung tâm Nghiệm thu (5 tab), Xử lý cấp bách &amp; An toàn (4 tab), Lịch khảo sát, Tiếp nhận phản ánh (2 tab).</p></div>
             <div><h4>2. Bản đồ &amp; Hiện trường</h4><p>Tuyến &amp; Bản đồ 180° (+ Phạm vi tuyến), Nhiệm vụ khảo sát, Sửa chữa &amp; Bàn giao.</p></div>
             <div><h4>3. Trí tuệ nhân tạo (AI)</h4><p>Tách riêng gồm đúng 2 mục không chồng chéo: <b>Phân tích &amp; Video AI</b> (chuyến bay → video lỗi) và <b>Kiểm tra Models AI</b> (chỉ số MAE/RMSE/Bias thật).</p></div>
             <div><h4>4. Dự án &amp; Nguồn lực</h4><p>Dự án &amp; Vòng đời, Điều phối ngoại tuyến (3 tab), Nhân sự, Thiết bị bay (Drone).</p></div>

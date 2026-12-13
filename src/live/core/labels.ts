@@ -10,7 +10,7 @@ const statuses: Record<string, string> = {
   VERIFY: 'Đã xác minh', REVOKED: 'Đã thu hồi', COMMITTED: 'Đã ghi nhận',
   ACTIVE: 'Đang hoạt động', INACTIVE: 'Ngừng hoạt động', RETIRED: 'Ngừng sử dụng', MAINTENANCE: 'Đang bảo trì',
   ENABLED: 'Đang hoạt động', DISABLED: 'Đã vô hiệu hóa', LOCKED: 'Đã khóa', INVITED: 'Đã gửi lời mời',
-  OPEN: 'Đang theo dõi', CLOSED: 'Đã đóng', DRAFT: 'Bản nháp', ASSIGNED: 'Đã giao', ACCEPTED: 'Đã tiếp nhận',
+  OPEN: 'Đang theo dõi', CLOSED: 'Đã đóng', DRAFT: 'Bản nháp', ASSIGNED: 'Đã giao', NEW_ASSIGNED: 'Đã giao', ACCEPTED: 'Đã tiếp nhận',
   PENDING: 'Đang chờ', READY: 'Sẵn sàng', SCHEDULED: 'Đã lên lịch', OVERDUE: 'Quá hạn',
   SUBMITTED: 'Đã nộp', IN_PROGRESS: 'Đang thực hiện', COMPLETED: 'Đã hoàn tất', CONFIRMED: 'Đã xác nhận',
   CANCELED: 'Đã hủy', CANCELLED: 'Đã hủy', DECLINED: 'Đã từ chối', REASSIGNED: 'Đã luân chuyển',
@@ -74,7 +74,19 @@ const reasons: Record<string,string> = {
   FRAME_LIMIT_EXCEEDED:'Lượt phân tích vượt giới hạn khung hình',
   PREVIEW_ENCODE_FAILED:'Chưa chuyển đổi được video để xem.',
   PREVIEW_AUDIO_POLICY_UNSET:'Bản xem của video có âm thanh chưa được hỗ trợ.',
+  TEST_ONLY_SOURCE_NOT_EXECUTABLE:'Nguồn mô phỏng chỉ dùng để kiểm thử.',
+  TEST_ONLY_MAPPING:'Nguồn mô phỏng chỉ dùng để kiểm thử.',
+  COVERAGE_MAPPING_UNKNOWN:'Chưa có nguồn bàn giao xác nhận phạm vi.',
+  ROAD_HANDOVER_MAPPING_UNKNOWN:'Chưa có nguồn bàn giao xác nhận phạm vi.',
+  EXECUTION_WINDOW_EXPIRED:'Đã hết thời hạn thực hiện tính từ lần bắt đầu được xác minh.',
   EXECUTION_EXPIRED:'Đã hết thời hạn thực hiện theo quy định.',
+  CURRENT_EXECUTION_AUTHORITY_DENIED:'Chưa có quyền thực hiện theo phân công hiện hành.',
+  POLICY_UNAVAILABLE:'Chưa có quy định xử lý cấp bách phù hợp.',
+  ASSESSMENT_REQUIRED:'Chưa có đánh giá trước sửa chữa.',
+  FIRST_START_NOT_VERIFIED:'Chưa xác minh lần bắt đầu đầu tiên.',
+  ASSESSMENT_SOURCE_OR_LOCATION_UNVERIFIED:'Chưa xác minh nguồn hoặc vị trí của đánh giá.',
+  MEASUREMENT_SOURCE_MISMATCH:'Số đo không khớp với hồ sơ đánh giá.',
+  STOP_CONDITION_OBSERVATION_UNKNOWN:'Chưa xác minh điều kiện phải dừng.',
   ASSIGNMENT_NOT_AUTHORIZED:'Chưa có quyền thực hiện theo phân công hiện hành.',
   CRS_UNVERIFIED:'Chưa xác minh hệ tọa độ của bản trình.',
   NO_WGS84_COORDINATES:'Bản trình chưa có tọa độ WGS84.',
@@ -85,9 +97,12 @@ const reasons: Record<string,string> = {
   WARRANTY_NOT_RECORDED:'Chưa ghi nhận thời hạn bảo hành cho dự án.',
 };
 export const reasonLabel = (code: string) => {
-  const key = code.trim().toUpperCase();
+  const text = code.trim();
+  const key = text.toUpperCase();
   if (reasons[key]) return reasons[key];
-  if (/^[A-Z0-9_]+$/.test(code.trim())) return 'Cần bổ sung căn cứ xác minh';
+  if (/^[A-Z0-9_]+$/.test(text) || /^[a-z\d]+(?:_[a-z\d]+)+$/i.test(text) || /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(text)) {
+    return 'Cần bổ sung căn cứ xác minh';
+  }
   return code;
 };
 

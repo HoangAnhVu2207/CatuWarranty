@@ -19,34 +19,37 @@ export function EmptyState({title, children}: {title: string; children?: ReactNo
 }
 
 export function LoadingState({label = 'Đang tải dữ liệu…'}: {label?: string}) {
-  return <div className="resourceState resourceLoading" role="status">
+  return <div className="resourceState resourceLoading">
     <Skeleton label={label} lines={2}/>
-    <span className="resourceLoadingLabel">{label}</span>
+    <span className="resourceLoadingLabel" aria-hidden="true">{label}</span>
   </div>;
 }
 
-export function ResourceState({state, loading, backHref, backLabel}: {
-  state: Resource<unknown>; loading?: string; backHref?: string; backLabel?: string;
+export type ResourceErrorMessages = Partial<Record<403 | 404 | 500, {title: string; description: string}>>;
+
+export function ResourceState({state, loading, backHref, backLabel, messages}: {
+  state: Resource<unknown>; loading?: string; backHref?: string; backLabel?: string; messages?: ResourceErrorMessages;
 }) {
   if (state.error) {
     const restricted = state.statusCode === 401 || state.statusCode === 403 || state.statusCode === 404;
-    const title = state.statusCode === 401 ? 'Phiên đăng nhập đã hết hạn'
+    const custom = state.statusCode === 403 ? messages?.[403]
+      : state.statusCode === 404 ? messages?.[404]
+      : (!restricted ? messages?.[500] : undefined);
+    const title = custom?.title ?? (state.statusCode === 401 ? 'Phiên đăng nhập đã hết hạn'
       : state.statusCode === 403 ? 'Bạn chưa được cấp quyền xem hồ sơ này'
-      : state.statusCode === 404 ? 'Không tìm thấy hồ sơ' : 'Chưa tải được dữ liệu';
-    const friendly = state.statusCode === 401 ? 'Tải lại trang để khôi phục phiên hoặc đăng nhập lại.'
+      : state.statusCode === 404 ? 'Không tìm thấy hồ sơ' : 'Chưa tải được dữ liệu');
+    const friendly = custom?.description ?? (state.statusCode === 401 ? 'Tải lại trang để khôi phục phiên hoặc đăng nhập lại.'
       : state.statusCode === 403 ? 'Hồ sơ này nằm ngoài phạm vi dự án hoặc vai trò hiện tại của bạn.'
       : state.statusCode === 404 ? 'Hồ sơ không tồn tại hoặc đã bị chuyển khỏi dự án đang chọn.'
-      : 'Không đọc được dữ liệu từ máy chủ. Vui lòng thử tải lại.';
-    const isRawTech = Boolean(state.error && /(Failed to fetch|NetworkError|TypeError|SyntaxError|AbortError|ECONN|HTTP\s+\d{3}|^\s*[\[{])/i.test(state.error));
-    const message = !isRawTech && state.error ? state.error : friendly;
-    const hasTech = Boolean(isRawTech && state.error && state.error !== message);
+      : 'Không đọc được dữ liệu từ máy chủ. Vui lòng thử tải lại.');
+    const isRawTech = Boolean(
+      state.error &&
+      /(Failed to fetch|NetworkError|TypeError|SyntaxError|AbortError|ECONN|HTTP\s+\d{3}|\b[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\b|\b[a-z]+_[a-z0-9_]+\b|^\s*[\[{])/i.test(state.error),
+    );
+    const message = custom?.description ?? (!isRawTech && state.error ? state.error : friendly);
     return <Alert tone="danger" title={title} className="resourceErrorAlert">
-      <div className="resourceErrorBody" role="alert">
+      <div className="resourceErrorBody">
         <div className="resourceHelp">{message}</div>
-        {hasTech && <details className="resourceTech">
-          <summary>Chi tiết kỹ thuật</summary>
-          <code>{state.error}</code>
-        </details>}
         <div className="resourceActions">
           {backHref && <a className="secondary" href={backHref}><ArrowLeft size={15} aria-hidden="true"/>{backLabel || 'Quay về danh sách'}</a>}
           {!restricted && <Button type="button" variant="secondary" size="sm" className="resourceRetry" onClick={state.retry}>

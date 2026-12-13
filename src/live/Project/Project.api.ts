@@ -10,10 +10,21 @@ export const handovers = (project:string, signal:AbortSignal) => request<{items:
 
 export type Warranty = {id:string;roadSectionId?:string;handoverDate:string;startDate:string;endDate:string;status:string};
 export type Overview = {projectId:string;locality?:string;version:string;warranties:Warranty[]};
+export type WorkPackageRoadSection = {
+  roadSectionId:string;
+  code:string;
+  name?:string;
+  currentVersionId?:string|null;
+  versionNo?:number|null;
+};
+export type WorkPackageWarranty = {
+  warrantyId: string; roadSectionId?: string | null; warrantyStartDate: string; warrantyEndDate: string; status: string;
+};
 export type WorkPackage = {
   projectId:string;name:string;description?:string;status:string;engineeringUtmSrid?:number;
   startDate?:string;endDate?:string;rowVersion:string;
-  roadSections:{roadSectionId:string;code:string;name?:string}[];
+  roadSections:WorkPackageRoadSection[];
+  warranties?: WorkPackageWarranty[];
 };
 export type Manager = {membershipId:string;userId:string;displayName:string;membershipVersion:string;validFrom:string;validTo?:string};
 export const workPackage = (project:string, signal?:AbortSignal) => request<WorkPackage>(projectRoot(project)+'/work-package',{signal});

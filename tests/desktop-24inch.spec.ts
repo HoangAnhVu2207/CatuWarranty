@@ -337,7 +337,7 @@ test('24-inch (1920×1000) · Bản đồ MapLibre Vector (không OSM) và góc 
   await page.goto(`/#/${projectA}/geometry`);
   const map = page.getByRole('region', {name: 'Bản đồ tim tuyến và đoạn đường'});
   await expect(map).toHaveAttribute('data-ready', 'true', {timeout: 15000});
-  await expect(page.getByRole('button', {name: 'MapLibre Vector'})).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', {name: 'Bản đồ nền'})).toHaveAttribute('aria-pressed', 'true');
   expect(osmRequests).toEqual([]);
 
   // Nhấp vào tuyến đường trên bản đồ -> tự động vào chế độ Góc nhìn 180°
@@ -346,7 +346,7 @@ test('24-inch (1920×1000) · Bản đồ MapLibre Vector (không OSM) và góc 
   await canvas.click({position: {x: box.width / 2, y: box.height / 2}});
   await expect(map).toHaveAttribute('data-view-mode', '180');
 
-  const hud = page.getByRole('region', {name: 'Điều khiển góc nhìn 180 độ dọc tuyến'});
+  const hud = page.getByRole('region', {name: 'Điều khiển góc nhìn 180 độ từ trên xuống dọc tuyến'});
   await expect(hud).toBeVisible();
   const slider = hud.getByRole('slider', {name: 'Xoay góc nhìn 180 độ dọc tuyến'});
   await expect(slider).toHaveAttribute('min', '-90');

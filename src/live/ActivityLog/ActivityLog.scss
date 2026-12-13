@@ -1,9 +1,8 @@
-.activityHeader {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
+.activityPage,
+.activityPage .panel,
+.activityToolbar {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .activityToolbar {
@@ -11,34 +10,31 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 10px 12px;
 }
 
-.activityPresets {
-  display: inline-flex;
+.activityPeriodGroup {
+  display: flex;
   flex-wrap: wrap;
   align-items: center;
+  gap: 8px 10px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.activityActivePeriod {
+  display: inline-flex;
+  align-items: center;
   gap: 6px;
-  color: var(--muted);
-}
-
-.activityPresets button {
-  padding: 6px 12px;
+  padding: 5px 10px;
   border-radius: 999px;
-  border: 1px solid var(--line);
-  background: var(--surface, #fff);
-  color: var(--muted);
-  font-size: 0.82rem;
-  font-weight: 620;
-  cursor: pointer;
-  transition: background-color 130ms ease, border-color 130ms ease, color 130ms ease;
-  &:hover { color: var(--ink); border-color: var(--line-strong); }
-}
-
-.activityPresets button[aria-pressed="true"] {
-  background: color-mix(in srgb, var(--orange) 12%, var(--surface, #fff));
-  border-color: color-mix(in srgb, var(--orange) 46%, var(--line));
+  border: 1px solid color-mix(in srgb, var(--orange) 42%, var(--line));
+  background: color-mix(in srgb, var(--orange) 10%, var(--surface, #fff));
   color: var(--accent-strong, var(--accent));
+  font-size: 0.8rem;
+  font-weight: 620;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
 }
 
 .activityRightFilters {
@@ -46,29 +42,18 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+  min-width: 0;
 }
 
-.activitySearch {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 0 12px;
-  height: 38px;
-  border-radius: 10px;
-  border: 1px solid var(--line-strong);
-  background: var(--surface, #fff);
-  color: var(--muted);
-  min-width: 240px;
+.activityRightFilters select {
+  min-height: 36px;
+  max-width: 100%;
 }
 
-.activitySearch input {
-  border: 0 !important;
-  background: transparent !important;
-  padding: 0 !important;
-  min-height: 0 !important;
-  width: 100%;
-  color: var(--ink);
-  outline: none;
+.activityCountLine,
+.activityPageNum {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
 }
 
 .activityTableWrap {
@@ -83,20 +68,35 @@
 
 .activityTable {
   width: 100%;
+  table-layout: fixed;
   border-collapse: collapse;
-  font-size: 0.86rem;
+  font-size: var(--rg-text-table);
+  line-height: var(--rg-leading-table);
 }
+
+.activityTable col.colTime { width: 126px; }
+.activityTable col.colEvent { width: max(23%, 222px); }
+.activityTable col.colType { width: 108px; }
+.activityTable col.colActor { width: 134px; }
+.activityTable col.colSummary { width: auto; }
+.activityTable col.colSource { width: 182px; }
 
 .activityTable th,
 .activityTable td {
   text-align: left;
-  padding: 11px 14px;
+  padding: 11px 12px;
   border-bottom: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
   vertical-align: middle;
+  overflow-wrap: break-word;
+}
+
+.activityTable tbody tr:last-child td {
+  border-bottom: 0;
 }
 
 .activityTable th {
-  font-size: 0.76rem;
+  font-size: var(--rg-text-meta);
+  line-height: var(--rg-leading-table-head);
   font-weight: 720;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -108,30 +108,105 @@
 .activityTable td.isTime {
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
+  font-size: 0.82rem;
   color: var(--muted);
 }
 
-.activityTable td.isSummary { max-width: 420px; line-height: 1.45; }
+.activityTable td.isEvent {
+  vertical-align: middle;
+}
+
+.activityTable td.isEvent .supStatus {
+  justify-self: start;
+  max-width: 100%;
+  white-space: normal;
+  text-align: left;
+  justify-content: flex-start;
+  line-height: var(--rg-leading-control, 1.35);
+  height: auto;
+  padding-block: 4px;
+}
+
+.activityTable td.isEvent .supStatus > span,
+.activityTable td.isEvent .supStatus > span > span {
+  max-width: 100%;
+  width: auto;
+  min-width: 0;
+  white-space: normal;
+}
+
+.activityTable td.activityEventCompact .supStatus,
+.activityTable td.activityEventCompact .supStatus span {
+  white-space: nowrap;
+}
+
+.activityTable td.isSummary {
+  line-height: 1.48;
+  word-break: normal;
+  overflow-wrap: break-word;
+}
 
 .activitySourceCell {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  white-space: nowrap;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .activityJump {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: 4px;
+  min-height: 40px;
+  padding: 6px 2px;
   color: var(--accent-strong, var(--accent));
   font-weight: 620;
   text-decoration: none;
-  font-size: 0.82rem;
+  font-size: 0.81rem;
+  line-height: 1.3;
+  max-width: 100%;
+  box-sizing: border-box;
   &:hover { text-decoration: underline; }
 }
 
-.activityPager { display: flex; justify-content: flex-end; gap: 8px; }
+.activityJump svg {
+  flex-shrink: 0;
+}
+
+.activityRecordsTop:focus {
+  outline: none;
+}
+
+.activityRecordsTop:focus-visible {
+  outline: 2px solid var(--accent-strong, var(--accent));
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+.activityTableWrap.isPaging {
+  opacity: 0.76;
+  transition: opacity 140ms ease;
+}
+
+.activityPager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.activityPagerStatus {
+  margin-right: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.activityPager button[aria-disabled="true"] {
+  opacity: 0.72;
+  cursor: progress;
+}
 
 .activityFooterNote {
   display: inline-flex;
@@ -141,13 +216,189 @@
   color: var(--muted);
 }
 
-.activityPage,
-.activityPage .panel,
-.activityToolbar {
-  min-width: 0;
-  max-width: 100%;
+.activityContextBanner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 14px;
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+  border-color: color-mix(in srgb, var(--orange) 32%, var(--line));
+  background: color-mix(in srgb, var(--orange) 7%, var(--surface, #fff));
 }
-.activityToolbar > * {
-  max-width: 100%;
-  overflow-x: auto;
+
+.activityEmptyActions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.activityForbiddenWrap:focus-visible {
+  outline: 2px solid var(--accent-strong, var(--accent));
+  outline-offset: 2px;
+  border-radius: 14px;
+}
+
+.activityPage .resourceRetry {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.activityPage .resourceRetry[aria-disabled="true"] {
+  opacity: 0.72;
+  cursor: progress;
+}
+
+@keyframes activitySpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.activitySpin {
+  animation: activitySpin 0.9s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .activitySpin {
+    animation: none;
+  }
+  .activityTableWrap.isPaging {
+    transition: none;
+  }
+}
+
+@media (pointer: coarse) {
+  .activityJump {
+    min-height: 44px;
+    padding: 8px 4px;
+  }
+}
+
+@media (max-width: 1360px) and (min-width: 769px) {
+  .activityTable th,
+  .activityTable td {
+    padding: 10px 10px;
+  }
+  .activityTable col.colTime { width: 118px; }
+  .activityTable col.colEvent { width: 214px; }
+  .activityTable col.colSource { width: 174px; }
+}
+
+@media (min-width: 1600px) {
+  .activityTable col.colTime { width: 148px; }
+  .activityTable col.colEvent { width: 20%; }
+  .activityTable col.colType { width: 12%; }
+  .activityTable col.colActor { width: 13%; }
+  .activityTable col.colSource { width: 256px; }
+
+  .activitySourceCell {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+}
+
+@media (max-width: 768px) {
+  .activityToolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .activityRightFilters {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .activityRightFilters > *,
+  .activityRightFilters .rgArcSearchWrap {
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    flex: none;
+  }
+
+  .activityTableWrap {
+    border: 0;
+    background: transparent;
+    overflow-x: visible;
+  }
+
+  .activityTable,
+  .activityTable tbody,
+  .activityTable tr,
+  .activityTable td {
+    display: block;
+    width: 100%;
+  }
+
+  .activityTable colgroup,
+  .activityTable thead {
+    display: none;
+  }
+
+  .activityTable tbody {
+    display: grid;
+    gap: 10px;
+  }
+
+  .activityTable tbody tr {
+    display: grid;
+    gap: 8px;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--surface, #fff);
+  }
+
+  .activityTable tbody td {
+    display: grid;
+    grid-template-columns: 98px minmax(0, 1fr);
+    align-items: start;
+    gap: 8px;
+    padding: 0;
+    border-bottom: 0;
+  }
+
+  .activityTable tbody td::before {
+    content: attr(data-label);
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--muted);
+    padding-top: 2px;
+  }
+
+  .activityTable td.isTime {
+    white-space: normal;
+  }
+
+  .activityTable tbody td.isEvent,
+  .activityTable tbody td.isSource {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 4px;
+  }
+
+  .activitySourceCell {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .activityJump {
+    min-height: 44px;
+    padding: 8px 4px;
+  }
+
+  .activityPager {
+    justify-content: space-between;
+    flex-wrap: wrap;
+  }
 }

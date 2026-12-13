@@ -1,9 +1,11 @@
-import {useState, type ReactNode} from 'react';
+import type {ReactNode} from 'react';
+import {RecordPreview, type RecordPreviewKind} from '../RecordPreview/RecordPreview';
 import './MediaPreviewCard.scss';
 
 export function MediaPreviewCard({
   imageSrc,
-  fallbackSrc = '/media/survey-surface.webp',
+  pending,
+  kind,
   imageAlt,
   topLeft,
   topRight,
@@ -16,7 +18,8 @@ export function MediaPreviewCard({
   testId,
 }: {
   imageSrc?: string;
-  fallbackSrc?: string;
+  pending?: boolean;
+  kind: RecordPreviewKind;
   imageAlt: string;
   topLeft?: ReactNode;
   topRight?: ReactNode;
@@ -28,29 +31,13 @@ export function MediaPreviewCard({
   href?: string;
   testId?: string;
 }) {
-  const [failed, setFailed] = useState(false);
-  const [loaded, setLoaded] = useState(false);
-  const activeSrc = !failed && imageSrc ? imageSrc : fallbackSrc;
-  const isRealMedia = Boolean(!failed && imageSrc);
-
-  const mediaBlock = <div className={'rgMediaThumb' + (loaded ? ' isLoaded' : '') + (isRealMedia ? ' isReal' : ' isFallback')}>
-    <img
-      src={activeSrc}
-      alt={imageAlt}
-      loading="lazy"
-      onLoad={() => setLoaded(true)}
-      onError={() => {
-        if (!failed && imageSrc) setFailed(true);
-        setLoaded(true);
-      }}
-    />
-    <div className="rgMediaScrim" aria-hidden="true"/>
-    {(topLeft || topRight) && <div className="rgMediaTopOverlay">
-      <div>{topLeft}</div>
-      <div>{topRight}</div>
-    </div>}
-    {bottomLeft && <div className="rgMediaBottomOverlay">{bottomLeft}</div>}
-  </div>;
+  const mediaBlock = <RecordPreview kind={kind} src={imageSrc} alt={imageAlt} pending={pending}>
+    {(topLeft || topRight) && <span className="rgMediaTopOverlay">
+      <span>{topLeft}</span>
+      <span>{topRight}</span>
+    </span>}
+    {bottomLeft && <span className="rgMediaBottomOverlay">{bottomLeft}</span>}
+  </RecordPreview>;
 
   return <article className="rgMediaCard" data-testid={testId}>
     {href ? <a href={href} className="rgMediaThumbLink" tabIndex={-1} aria-hidden="true">{mediaBlock}</a> : mediaBlock}

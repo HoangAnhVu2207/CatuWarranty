@@ -24,7 +24,7 @@ npm run build
 npm run preview -- --host 127.0.0.1 --port 4180 --strictPort
 ~~~
 
-[Mở giao diện mẫu](http://127.0.0.1:4180/)
+[Mở giao diện mẫu](http://127.0.0.1:4180/sample.html). Trên Vercel, mở `/preview` để xem giao diện mẫu và `/` để đăng nhập RoadGuard.
 
 ## Chạy với RoadGuard Docker
 
@@ -36,6 +36,8 @@ node tools/supervisor-server.mjs docker
 ~~~
 
 [Mở Web Supervisor Docker](http://127.0.0.1:4177/) · [Mở Studio Docker](https://localhost:8744/)
+
+Để mở bản Docker tại [địa chỉ HTTPS dành cho nghiệm thu](https://localhost:8743/), chạy `node tools/supervisor-server.mjs docker --https`. Docker HTTPS và Ubuntu demo dùng chung cổng 8743. Dừng tiến trình preview đang dùng cổng đó trước khi đổi môi trường. Kiểm tra trường `environment` tại `/api/preview-config` sau khi khởi động.
 
 Mở Studio Docker từ PowerShell khác.
 

@@ -14,6 +14,8 @@ export interface CopyButtonProps {
   variant?: "outline" | "plain";
   disabled?: boolean;
   onCopied?: () => void;
+  "aria-label"?: string;
+  messages?: {copied: string; failed: string; couldNotCopy: string};
 }
 
 const ease = [...motionTokens.ease.standard] as [number, number, number, number];
@@ -61,11 +63,14 @@ export function CopyGlyph({ state, pulse = 0, size = 16, reduced = false }: { st
   </span>;
 }
 
-export function CopyButton({ value, label = "Copy", className, iconOnly = false, variant = "outline", disabled, onCopied }: CopyButtonProps) {
+const defaultMessages = {copied: "Copied", failed: "Failed", couldNotCopy: "Could not copy"};
+
+export function CopyButton({ value, label = "Copy", className, iconOnly = false, variant = "outline", disabled, onCopied,
+  "aria-label": accessibleLabel = label, messages = defaultMessages }: CopyButtonProps) {
   const { state, copy } = useCopyFeedback(1800);
   const reduced = useReducedMotion() ?? false;
   const [pulse, setPulse] = useState(0);
-  const text = state === "copied" ? "Copied" : state === "error" ? "Failed" : label;
+  const text = state === "copied" ? messages.copied : state === "error" ? messages.failed : label;
   async function handleCopy() {
     if (await copy(value)) {
       setPulse(count => count + 1);
@@ -86,7 +91,7 @@ export function CopyButton({ value, label = "Copy", className, iconOnly = false,
     type="button"
     className={[styles.button, iconOnly && styles.iconOnly, variant === "plain" && styles.plain, className].filter(Boolean).join(" ")}
     onClick={() => void handleCopy()}
-    aria-label={label}
+    aria-label={accessibleLabel}
     data-copy-state={state}
     disabled={disabled}
     whileTap={disabled || reduced ? undefined : { scale: .97 }}
@@ -95,10 +100,10 @@ export function CopyButton({ value, label = "Copy", className, iconOnly = false,
     <CopyGlyph state={state} pulse={pulse} reduced={reduced} />
     {/* The label keeps the width of its longest word, so the button never resizes and nothing around it moves. */}
     {!iconOnly && <span className={styles.label} aria-hidden="true">
-      {[label, "Copied", "Failed"].map(word => <span key={word} className={styles.sizer}>{word}</span>)}
+      {[label, messages.copied, messages.failed].map(word => <span key={word} className={styles.sizer}>{word}</span>)}
       <AnimatePresence initial={false}>
         <motion.span key={text} className={styles.word} {...words}>{text}</motion.span>
       </AnimatePresence>
     </span>}
-  </motion.button><span className={styles.srOnly} role="status" aria-live="polite">{state === "idle" ? "" : state === "error" ? `${label}: Could not copy` : `${label}: Copied`}</span></>;
+  </motion.button><span className={styles.srOnly} role="status" aria-live="polite">{state === "idle" ? "" : state === "error" ? `${messages.couldNotCopy} ${label}` : `${messages.copied} ${label}`}</span></>;
 }

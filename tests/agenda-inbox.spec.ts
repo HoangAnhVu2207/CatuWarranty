@@ -76,7 +76,7 @@ test('Thông báo đọc API thật và kiểm điều hướng theo scope có d
         {classification:'UNRESOLVED',sourceKind:'SurveyTask',sourceId:task,taskId:task,taskProjectId:project} :
         {classification:'VERIFIED',sourceKind:'SurveyTask',sourceId:task,taskId:task,taskProjectId:project,datasetId:dataset}});
     } else {
-      await route.fulfill({json:requested.endsWith('/notifications')?{items:[assessed,legacy]}:row});
+      await route.fulfill({json:requested.endsWith('/notifications')?{items:[assessed,legacy],asOf:'2026-12-05T02:00:00Z'}:row});
     }
   });
   await page.goto('/#/'+surveyProject+'/notifications/'+note);

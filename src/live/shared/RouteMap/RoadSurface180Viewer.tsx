@@ -24,6 +24,7 @@ export function RoadSurface180Viewer({
   onSelectIndex,
   onAngleChange,
   onRefresh,
+  compactSurfacePanLabel = false,
 }: {
   project?: string;
   frames: SurfaceFrame[];
@@ -34,6 +35,7 @@ export function RoadSurface180Viewer({
   onSelectIndex: (index: number) => void;
   onAngleChange: (offset: number) => void;
   onRefresh?: () => void;
+  compactSurfacePanLabel?: boolean;
 }) {
   const [zoom, setZoom] = useState(1.15);
   const [showBox, setShowBox] = useState(true);
@@ -58,7 +60,7 @@ export function RoadSurface180Viewer({
       <div className="surface180EmptyIcon" aria-hidden="true"><ImageOff size={22}/></div>
       <div className="surface180EmptyText">
         <strong>Tuyến này chưa có ảnh bề mặt đường do AI cắt</strong>
-        <p>Hệ thống chỉ dựng góc nhìn bề mặt 180° từ các khung hình AI đã trích xuất thật của dự án (không dùng ảnh mẫu). Bạn vẫn có thể xoay 180° trên bản đồ MapLibre hoặc mở video khảo sát gốc.</p>
+        <p>Hệ thống chỉ dựng góc nhìn bề mặt 180° từ các khung hình AI đã trích xuất thật của dự án (không dùng ảnh mẫu). Sử dụng các tùy chọn bên dưới để kiểm tra video AI hoặc quét lại ảnh.</p>
         <div className="surface180EmptyActions">
           {fallbackVideoHref && <a className="surface180Link" href={fallbackVideoHref}>
             <Film size={14} aria-hidden="true"/>Mở video khảo sát gốc
@@ -80,8 +82,15 @@ export function RoadSurface180Viewer({
   return <section className="surface180Panel" tabIndex={0}
     aria-label="Trình xem bề mặt đường 180 độ từ ảnh AI cắt"
     onKeyDown={e => {
-      if (e.key === 'ArrowLeft' && safeIndex > 0) { e.preventDefault(); onSelectIndex(safeIndex - 1); }
-      if (e.key === 'ArrowRight' && safeIndex < frames.length - 1) { e.preventDefault(); onSelectIndex(safeIndex + 1); }
+      if (e.target !== e.currentTarget) return;
+      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        if (safeIndex > 0) onSelectIndex(safeIndex - 1);
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        if (safeIndex < frames.length - 1) onSelectIndex(safeIndex + 1);
+      }
     }}>
     <header className="surface180Head">
       <div className="surface180HeadLeft">
@@ -116,7 +125,7 @@ export function RoadSurface180Viewer({
       <div className="surface180Viewport">
         {failed ? <div className="surface180ImgError">
           <ImageOff size={20} aria-hidden="true"/>
-          <span>Không tải được tệp ảnh bề mặt (<code>{current.frameFileId.slice(0, 8)}</code>).</span>
+          <span>Không tải được tệp ảnh bề mặt tại khung hình này.</span>
         </div> : <div className="surface180Canvas" style={{
           transform: `translateX(${panPercent}%) scale(${zoom})`,
         }}>
@@ -125,7 +134,7 @@ export function RoadSurface180Viewer({
             alt={`Ảnh bề mặt đường AI cắt · ${defectName(current.typeCode)} tại ${formatClock(current.timestampMs)}`}
             onError={() => setImgFailed(prev => ({...prev, [current.frameFileId]: true}))}
           />
-          {box && <div className={'surface180Bbox' + (box.x + box.width > 0.72 ? ' isRightEdge' : '') + (box.y < 0.12 ? ' isTopEdge' : '')} style={{
+          {box && <div className={'surface180Bbox' + (box.x > 0.45 || box.x + box.width > 0.65 ? ' isRightEdge' : '') + (box.y < 0.12 ? ' isTopEdge' : '')} style={{
             left: `${box.x * 100}%`,
             top: `${box.y * 100}%`,
             width: `${box.width * 100}%`,
@@ -156,7 +165,7 @@ export function RoadSurface180Viewer({
           onChange={e => onSelectIndex(Number(e.target.value))}/>
       </label>
       <label className="surface180Range">
-        <span>Lia mặt đường 180° ({angleOffset > 0 ? `+${angleOffset}°` : `${angleOffset}°`})</span>
+        <span>{compactSurfacePanLabel ? 'Lia mặt đường' : 'Lia mặt đường 180°'} ({angleOffset > 0 ? `+${angleOffset}°` : `${angleOffset}°`})</span>
         <input type="range" min={-90} max={90} step={1} value={angleOffset}
           aria-label="Lia góc quan sát bề mặt 180 độ"
           onChange={e => onAngleChange(Number(e.target.value))}/>

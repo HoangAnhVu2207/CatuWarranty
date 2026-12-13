@@ -1,4 +1,4 @@
-import {useState, type FormEvent} from 'react';
+import {useMemo, useState, type FormEvent} from 'react';
 import {
   KeyRound, Package, RefreshCw, ShieldBan, ShieldCheck, Smartphone, WifiOff,
 } from 'lucide-react';
@@ -12,7 +12,8 @@ import {LockHint} from '../shared/LockHint/LockHint';
 import {PageHeader} from '../shared/PageHeader/PageHeader';
 import {KpiCard, KpiStrip} from '../shared/KpiCard/KpiCard';
 import {TabBar} from '../shared/TabBar/TabBar';
-import {formatDateTime, statusLabel} from '../core/labels';
+import {formatDateTime, roleLabel, statusLabel} from '../core/labels';
+import {useProjectAllTasks, useProjectFiles} from '../pm/shared/useProjectOptions';
 import './OfflineCoordination.scss';
 
 type OfflineDevice = {
@@ -103,6 +104,8 @@ export default function OfflineCoordination({project}: {project: string}) {
   const packages = packagesState.data ?? [];
   const devices = devicesState.data ?? [];
   const activeDevices = devices.filter(d => !d.revokedAt);
+  const {options: taskOptions, loading: tasksLoading} = useProjectAllTasks(project);
+  const {options: fileOptions, loading: filesLoading} = useProjectFiles(project);
   const activeGrants = grants.filter(g => !g.revokedAt && new Date(g.expiresAt).getTime() > Date.now());
 
   async function inspectPackage(id: string) {
@@ -252,22 +255,91 @@ export default function OfflineCoordination({project}: {project: string}) {
     }
   }
 
+  const revokedGrants = useMemo(() => grants.filter(g => Boolean(g.revokedAt)).length, [grants]);
+
+  const steps = [
+    {
+      id: 'devices' as const,
+      step: 'Bước 1',
+      title: 'Đăng ký thiết bị',
+      done: activeDevices.length > 0,
+      statusText: devicesState.error
+        ? 'Chưa tải được danh sách thiết bị'
+        : activeDevices.length > 0
+          ? `${activeDevices.length}/${devices.length} thiết bị đang hoạt động`
+          : 'Thiếu thiết bị hoạt động',
+      nextText: activeDevices.length > 0
+        ? 'Tiếp theo: kiểm tra hoặc chuẩn bị gói ngoại tuyến'
+        : 'Tiếp theo: đăng ký thiết bị hiện trường trước khi xuất gói',
+    },
+    {
+      id: 'packages' as const,
+      step: 'Bước 2',
+      title: 'Xuất gói',
+      done: packages.length > 0,
+      statusText: packagesState.error
+        ? 'Chưa tải được gói dữ liệu'
+        : packages.length > 0
+          ? `${packages.length} gói dữ liệu sẵn sàng`
+          : 'Chưa có gói ngoại tuyến',
+      nextText: packages.length > 0
+        ? 'Tiếp theo: cấp quyền bàn giao gói cho thiết bị nhận'
+        : 'Tiếp theo: chuẩn bị gói ngoại tuyến hoặc nhận gói từ hiện trường',
+    },
+    {
+      id: 'grants' as const,
+      step: 'Bước 3',
+      title: 'Cấp quyền',
+      done: activeGrants.length > 0,
+      statusText: grantsState.error
+        ? 'Chưa tải được quyền bàn giao'
+        : activeGrants.length > 0
+          ? `${activeGrants.length} quyền đang hiệu lực`
+          : revokedGrants > 0
+            ? `Đã thu hồi (${revokedGrants} quyền)`
+            : 'Chưa cấp quyền bàn giao',
+      nextText: activeGrants.length > 0
+        ? 'Tiếp theo: theo dõi đồng bộ hoặc thu hồi quyền khi hoàn tất'
+        : 'Tiếp theo: cấp quyền cho thiết bị nhận từ gói sẵn có',
+    },
+  ];
+
   return <section className="stack offlinePage">
     <PageHeader
       title="Điều phối ngoại tuyến"
-      subtitle="Giám sát thiết bị hiện trường, gói dữ liệu ngoại tuyến và cấp/thu hồi quyền bàn giao giữa các đội khi mất mạng."
+      subtitle="Theo dõi tiến trình Đăng ký thiết bị → Xuất gói → Cấp quyền và tra cứu trạng thái đồng bộ khi hiện trường mất mạng."
       actions={<button type="button" className="secondary" onClick={() => setRefresh(v => v + 1)}>
         <RefreshCw size={15} aria-hidden="true"/>Tải lại
       </button>}
     />
 
+    <ol className="offlineStepper" aria-label="Tiến trình điều phối ngoại tuyến">
+      {steps.map(item => (
+        <li key={item.id}>
+          <button
+            type="button"
+            className={'offlineStepCard' + (tab === item.id ? ' isActive' : '') + (item.done ? ' isDone' : '')}
+            aria-current={tab === item.id ? 'step' : undefined}
+            onClick={() => setTab(item.id)}
+          >
+            <div className="offlineStepTop">
+              <span className="offlineStepIndex">{item.step}</span>
+              <StatusPill tone={item.done ? 'ok' : 'wait'}>{item.statusText}</StatusPill>
+            </div>
+            <strong>{item.title}</strong>
+            <small>{item.nextText}</small>
+          </button>
+        </li>
+      ))}
+    </ol>
+
     <KpiStrip>
-      <KpiCard label="Quyền bàn giao đang hiệu lực" value={`${activeGrants.length} / ${grants.length}`}
-        hint="Cấp phép đồng bộ giữa các thiết bị" tone={activeGrants.length > 0 ? 'ok' : 'default'} icon={<KeyRound size={18}/>}/>
-      <KpiCard label="Gói dữ liệu ngoại tuyến" value={packages.length}
-        hint="Gói đã mã hóa & ký từ hiện trường" icon={<Package size={18}/>}/>
       <KpiCard label="Thiết bị hiện trường hoạt động" value={`${activeDevices.length} / ${devices.length}`}
         hint="Thiết bị di động đã đăng ký khóa" tone={activeDevices.length > 0 ? 'ok' : 'default'} icon={<Smartphone size={18}/>}/>
+      <KpiCard label="Gói dữ liệu ngoại tuyến" value={packages.length}
+        hint="Gói đã mã hóa & ký từ hiện trường" icon={<Package size={18}/>}/>
+      <KpiCard label="Quyền bàn giao đang hiệu lực" value={`${activeGrants.length} / ${grants.length}`}
+        hint={revokedGrants > 0 ? `${revokedGrants} quyền đã thu hồi` : 'Cấp phép đồng bộ giữa các thiết bị'} tone={activeGrants.length > 0 ? 'ok' : 'default'} icon={<KeyRound size={18}/>}/>
     </KpiStrip>
 
     {notice && <p className="offlineNotice" role="status">{notice}</p>}
@@ -277,9 +349,9 @@ export default function OfflineCoordination({project}: {project: string}) {
       active={tab}
       onChange={setTab}
       items={[
-        {id: 'grants', label: `Quyền bàn giao (${grants.length})`, icon: <KeyRound size={15} aria-hidden="true"/>},
-        {id: 'packages', label: `Gói dữ liệu (${packages.length})`, icon: <Package size={15} aria-hidden="true"/>},
         {id: 'devices', label: `Thiết bị ngoại tuyến (${devices.length})`, icon: <Smartphone size={15} aria-hidden="true"/>},
+        {id: 'packages', label: `Gói dữ liệu (${packages.length})`, icon: <Package size={15} aria-hidden="true"/>},
+        {id: 'grants', label: `Quyền bàn giao (${grants.length})`, icon: <KeyRound size={15} aria-hidden="true"/>},
       ]}
     />
 
@@ -289,7 +361,7 @@ export default function OfflineCoordination({project}: {project: string}) {
         {!capabilities.manageOffline ? <LockHint
           title="Cấp quyền bàn giao ngoại tuyến đang khóa"
           reason="Phiên hiện tại đang ở chế độ chỉ đọc."
-          solution="Bật chế độ cho phép ghi (không gắn --read-only) để Giám sát viên cấp hoặc thu hồi quyền bàn giao."
+          solution="Đăng nhập bằng tài khoản có quyền điều phối ngoại tuyến để cấp hoặc thu hồi quyền bàn giao."
         /> : packages.length === 0 || activeDevices.length === 0 ? <LockHint compact
           title="Chưa đủ dữ liệu để cấp quyền bàn giao"
           reason={packages.length === 0
@@ -308,7 +380,7 @@ export default function OfflineCoordination({project}: {project: string}) {
             <span>Thiết bị nhận bàn giao</span>
             <select value={recipientDeviceId} onChange={e => setRecipientDeviceId(e.target.value)} required>
               <option value="">— Chọn thiết bị đang hoạt động —</option>
-              {activeDevices.map(d => <option key={d.id} value={d.id}>Thiết bị #{d.deviceId.slice(0, 8)} ({statusLabel(d.role)})</option>)}
+              {activeDevices.map(d => <option key={d.id} value={d.id}>Thiết bị #{d.deviceId.slice(0, 8)} ({roleLabel(d.role)})</option>)}
             </select>
           </label>
           <label className="offlineReasonField">
@@ -389,13 +461,38 @@ export default function OfflineCoordination({project}: {project: string}) {
             <span>Thiết bị nhận gói</span>
             <select value={prepDeviceId} onChange={e => setPrepDeviceId(e.target.value)} required>
               <option value="">— Chọn thiết bị đang hoạt động —</option>
-              {activeDevices.map(d => <option key={d.id} value={d.id}>Thiết bị #{d.deviceId.slice(0, 8)} ({statusLabel(d.role)})</option>)}
+              {activeDevices.map(d => <option key={d.id} value={d.id}>Thiết bị #{d.deviceId.slice(0, 8)} ({roleLabel(d.role)})</option>)}
             </select>
           </label>
           <label>
-            <span>Danh sách mã nhiệm vụ (cách nhau dấu phẩy)</span>
-            <input value={prepTaskIds} onChange={e => setPrepTaskIds(e.target.value)} required
-              placeholder="UUID nhiệm vụ 1, UUID nhiệm vụ 2…"/>
+            <span>Nhiệm vụ trong gói</span>
+            <select
+              value={
+                taskOptions.length > 0 && prepTaskIds === taskOptions.map(t => t.id).join(', ')
+                  ? '__ALL__'
+                  : (taskOptions.some(t => t.id === prepTaskIds.trim()) ? prepTaskIds.trim() : '')
+              }
+              onChange={e => {
+                if (e.target.value === '__ALL__') {
+                  setPrepTaskIds(taskOptions.map(t => t.id).join(', '));
+                } else if (e.target.value) {
+                  setPrepTaskIds(e.target.value);
+                }
+              }}
+              disabled={tasksLoading}
+            >
+              <option value="">
+                {tasksLoading
+                  ? 'Đang tải danh sách nhiệm vụ…'
+                  : taskOptions.length > 0
+                    ? `— Chọn nhiệm vụ trong dự án (${taskOptions.length}) —`
+                    : '— Chưa có nhiệm vụ nào trong dự án —'}
+              </option>
+              {taskOptions.length > 1 && (
+                <option value="__ALL__">{`★ Chọn tất cả ${taskOptions.length} nhiệm vụ`}</option>
+              )}
+              {taskOptions.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}
+            </select>
           </label>
           <label className="offlineReasonField">
             <span>Ghi chú / Lý do (tùy chọn)</span>
@@ -425,8 +522,21 @@ export default function OfflineCoordination({project}: {project: string}) {
             </select>
           </label>
           <label>
-            <span>Mã tệp minh chứng (File ID)</span>
-            <input value={artFileId} onChange={e => setArtFileId(e.target.value)} required placeholder="UUID tệp đã tải lên…"/>
+            <span>Chọn tệp trong dự án</span>
+            <select
+              value={fileOptions.some(f => f.id === artFileId) ? artFileId : ''}
+              onChange={e => setArtFileId(e.target.value)}
+              disabled={filesLoading}
+            >
+              <option value="">
+                {filesLoading
+                  ? 'Đang tải danh sách tệp…'
+                  : fileOptions.length > 0
+                    ? `— Chọn tệp của dự án (${fileOptions.length} tệp) —`
+                    : '— Chưa có tệp bàn giao / xuất nào —'}
+              </option>
+              {fileOptions.map(f => <option key={f.id} value={f.id}>{f.label}</option>)}
+            </select>
           </label>
           <label>
             <span>Loại tệp</span>
@@ -513,7 +623,7 @@ export default function OfflineCoordination({project}: {project: string}) {
             {devices.map(d => <tr key={d.id}>
               <td><ShortId value={d.id} label="mã đăng ký" compact/></td>
               <td><ShortId value={d.deviceId} label="mã thiết bị" compact/></td>
-              <td>{statusLabel(d.role)}</td>
+              <td>{roleLabel(d.role)}</td>
               <td><ShortId value={d.actorId} label="mã nhân sự" compact/></td>
               <td>v{d.revision}</td>
               <td>{formatDateTime(d.registeredAt)}</td>

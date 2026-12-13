@@ -1,0 +1,79 @@
+@import '@fontsource/be-vietnam-pro/latin-400.css';
+@import '@fontsource/be-vietnam-pro/vietnamese-400.css';
+@import '@fontsource/be-vietnam-pro/latin-500.css';
+@import '@fontsource/be-vietnam-pro/vietnamese-500.css';
+@import '@fontsource/be-vietnam-pro/latin-600.css';
+@import '@fontsource/be-vietnam-pro/vietnamese-600.css';
+@import '@fontsource/be-vietnam-pro/latin-700.css';
+@import '@fontsource/be-vietnam-pro/vietnamese-700.css';
+@import '@fontsource/be-vietnam-pro/latin-800.css';
+@import '@fontsource/be-vietnam-pro/vietnamese-800.css';
+@import '@fontsource/ibm-plex-mono/latin-500.css';
+@import '@fontsource/ibm-plex-mono/vietnamese-500.css';
+@import '@fontsource/ibm-plex-mono/latin-600.css';
+@import '@fontsource/ibm-plex-mono/vietnamese-600.css';
+
+:root {
+  --rg-font-ui: 'Be Vietnam Pro', 'Segoe UI', sans-serif;
+  --rg-font-data: 'IBM Plex Mono', Consolas, monospace;
+  --font-body: var(--rg-font-ui);
+  --font-display: var(--rg-font-ui);
+  --rg-text-page: clamp(1.625rem, 2vw, 1.875rem);
+  --rg-text-kpi: 1.625rem;
+  --rg-text-report-kpi: clamp(var(--rg-text-kpi), 2.2vw, 2.125rem);
+  --rg-text-section: 1.25rem;
+  --rg-text-title: 1rem;
+  --rg-text-body: 0.9375rem;
+  --rg-text-cta: 0.9375rem;
+  --rg-text-status: 0.875rem;
+  --rg-text-label: 0.875rem;
+  --rg-text-meta: 0.8125rem;
+  --rg-text-code: 0.8125rem;
+  --rg-text-table: 0.90625rem;
+  --rg-leading-table: 1.45;
+  --rg-leading-table-head: 1.3;
+  --rg-leading-kpi: 1.15;
+  --rg-leading-display: 1.25;
+  --rg-leading-control: 1.35;
+  --rg-leading-body: 1.5;
+  --text-xs: 0.8125rem;
+  --text-sm: 0.875rem;
+  --text-base: 0.9375rem;
+  --text-lg: 1.0625rem;
+  --text-xl: 1.25rem;
+  --text-3xl: 1.75rem;
+  --leading-body: var(--rg-leading-body);
+  --leading-display: var(--rg-leading-display);
+  --tracking-display: -.02em;
+  --tracking-body: 0;
+  --text-secondary: #514940;
+  --text-muted: #60584f;
+  --muted-foreground: #514940;
+}
+
+:root[data-app='supervisor'] {
+  --font-body: var(--rg-font-ui);
+  --font-display: var(--rg-font-ui);
+  --text-xs: var(--rg-text-meta);
+  --text-sm: var(--rg-text-status);
+  --text-base: var(--rg-text-body);
+  --leading-body: var(--rg-leading-body);
+  --leading-display: var(--rg-leading-display);
+}
+
+:root[data-theme='dark'] {
+  --text-secondary: #d2c7bd;
+  --text-muted: #baada0;
+  --muted-foreground: #d2c7bd;
+}
+
+html:root {
+  font-family: var(--rg-font-ui);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--leading-body);
+}
+
+:is(code, kbd, .supId, .supDashCodeBadge) {
+  font-family: var(--rg-font-data);
+  font-variant-numeric: tabular-nums;
+}

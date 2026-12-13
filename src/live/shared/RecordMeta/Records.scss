@@ -14,8 +14,8 @@
 }
 .recordActions {
   display: flex; align-items: end; gap: 8px 12px; flex-wrap: wrap;
-  label { font-size: 13px; color: var(--muted); min-width: 0; }
+  label { font-size: var(--rg-text-label, 0.875rem); line-height: var(--rg-leading-control, 1.35); color: var(--muted); min-width: 0; }
   :is(a,button) { min-height: 44px; }
 }
-.recordFacts { color: var(--muted); display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; }
+.recordFacts { color: var(--muted); display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; font-size: var(--rg-text-label, 0.875rem); line-height: 1.4; }
 .recordLink { display: inline-flex; align-items: center; gap: 7px; text-decoration: none; justify-self: start; }

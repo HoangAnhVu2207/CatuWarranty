@@ -29,6 +29,7 @@
   h2 svg { color: var(--accent); }
 }
 .analysisRunFacts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; color: var(--muted); font-size: 13px; }
+.analysisRun > .rgRecordPreviewCompact { max-inline-size: 420px; }
 .analysisRunAction { display: inline-flex; align-items: center; gap: 7px; justify-self: start; text-decoration: none; }
 .analysisRefresh { display: inline-flex; align-items: center; gap: 7px; }
 .analysisPreviewCode { margin: 0 0 6px; color: var(--muted); }
@@ -321,7 +322,7 @@
   border-radius: 6px;
   background: var(--surface-soft, #f4eee6);
   color: var(--muted);
-  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-family: var(--rg-font-data);
   font-size: 12px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
@@ -376,4 +377,24 @@
   .analysisProofBar { grid-template-columns: minmax(0, 1fr); }
   .analysisThumbBtn { width: 100%; }
   .analysisCompactProof { min-height: 310px; }
+}
+
+.analysisRunPicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.analysisRunPicker select {
+  padding: 6px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: var(--surface, #fff);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  max-width: 310px;
 }

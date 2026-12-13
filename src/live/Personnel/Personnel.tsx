@@ -89,9 +89,9 @@ export default function Personnel({project}: {project:string}) {
         <h1>Nhân sự</h1>
         {people && <p>{people.length} {directory === 'company' ? 'nhân sự trong công ty' : directory === 'contacts' ? 'liên hệ thành viên dự án' : 'thành viên dự án'}</p>}
       </div>
-      <button type="button" className="secondary recordLink" onClick={event=>open({kind:'profile'},event.currentTarget)}>
-        <UserRound size={17} aria-hidden="true"/>Hồ sơ của tôi
-      </button>
+      <a className="secondary recordLink" href="#/profile">
+        <UserRound size={17} aria-hidden="true"/>Tài khoản của tôi
+      </a>
     </header>
     <div className="panel personnelTools">
       <div className="personnelActions">
@@ -129,7 +129,6 @@ export default function Personnel({project}: {project:string}) {
               <th style={{width: '210px'}}>Vai trò</th>
               <th>{directory === 'contacts' ? 'Email & SĐT' : 'Liên hệ'}</th>
               {directory === 'contacts' && <th>Đơn vị công tác</th>}
-              <th style={{width: '155px'}}>Mã nhân sự</th>
               <th style={{width: '140px'}}>Trạng thái</th>
               <th style={{width: '150px'}} className="rgAlign-right">Thao tác</th>
             </tr>
@@ -158,7 +157,6 @@ export default function Personnel({project}: {project:string}) {
                     : (email || phone || (person.validFrom ? `Từ ${memberDate(person.validFrom)}` : '—'))}
                 </td>
                 {directory === 'contacts' && <td>{c?.organization || '—'}</td>}
-                <td><ShortId value={person.userId} label="mã nhân sự" disambiguate={dupIds} compact/></td>
                 <td><StatusPill tone={person.status === 'ACTIVE' ? 'ok' : 'neutral'}>{accountStatus(person.status)}</StatusPill></td>
                 <td className="rgAlign-right">
                   <button type="button" className="secondary personnelRowBtn" onClick={event=>open({kind:'person',person},event.currentTarget)}>

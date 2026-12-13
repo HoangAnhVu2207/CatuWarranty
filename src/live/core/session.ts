@@ -1,6 +1,7 @@
 import {request,ApiError,writeJson} from './http';
-export type User = {id:string; role:string; displayName:string; mustChangePassword:boolean};
-type WebSession = {user:Omit<User,'mustChangePassword'>; mustChangePassword?:boolean};
+export type UserRole = 'SUPERVISOR' | 'PM';
+export type User = {id:string; role:UserRole; displayName:string; mustChangePassword:boolean};
+type WebSession = {user:Omit<User,'mustChangePassword'|'role'> & {role:string}; mustChangePassword?:boolean};
 const root='/auth/web/';
 async function csrf(){
   const {requestToken}=await request<{requestToken:string}>(root+'csrf');
@@ -18,10 +19,11 @@ export async function session(renew=true):Promise<User>{
     if(!renew || !(error instanceof ApiError) || error.status!==401)throw error;
     await command('renew'); return session(false);
   }
-  if(result.user?.role?.toUpperCase()!=='SUPERVISOR'){
-    await logout(); throw Error('Web này dành cho tài khoản Supervisor.');
+  const role = result.user?.role?.toUpperCase();
+  if(role !== 'SUPERVISOR' && role !== 'PM'){
+    await logout(); throw Error('Tài khoản này chưa được hỗ trợ trên cổng web RoadGuard.');
   }
-  return {...result.user,mustChangePassword: result.mustChangePassword === true};
+  return {...result.user, role, mustChangePassword: result.mustChangePassword === true};
 }
 
 export async function changeOwnPassword(currentPassword:string, newPassword:string) {

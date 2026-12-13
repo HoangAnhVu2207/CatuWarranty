@@ -6,6 +6,7 @@ import type {Position} from '../../Geometry/geometry.api';
 export type SurfaceFrame = {
   id: string;
   frameFileId: string;
+  taskId: string;
   datasetId: string;
   workId: string;
   jobId: string;
@@ -23,6 +24,10 @@ export type ProjectSurfaceFrames = {
   scannedWorks: number;
 };
 
+export function framePreviewSrc(frame?: SurfaceFrame) {
+  return frame && '/api/v1/files/' + encodeURIComponent(frame.frameFileId) + '/content';
+}
+
 type TaskItem = {id: string; taskId?: string; status?: string};
 type DatasetItem = {id: string; datasetId?: string};
 type WorkItem = {workId: string; sourceVideoFileId: string; jobId: string; currentAttemptId: string; state: string};
@@ -30,6 +35,8 @@ type DetectionRow = {detectionId: string; frameFileId?: string; typeCode?: strin
 type CandidateDetail = {
   detectionId: string;
   frameFileId: string;
+  projectId: string;
+  jobId: string;
   runId: string;
   attemptId: string;
   sourceVideoFileId: string;
@@ -89,7 +96,7 @@ async function fetchProjectSurfaceFrames(project: string, signal?: AbortSignal):
   try {
     const taskPage = await request<{items?: TaskItem[]}>(root + '/survey-tasks?limit=12', {signal});
     const tasks = taskPage.items ?? [];
-    const datasetIds: string[] = [];
+    const datasets = new Map<string, string>();
 
     for (const t of tasks.slice(0, 6)) {
       const tid = t.id || t.taskId;
@@ -99,15 +106,15 @@ async function fetchProjectSurfaceFrames(project: string, signal?: AbortSignal):
         const dsList = Array.isArray(dsRes) ? dsRes : dsRes.items ?? [];
         for (const ds of dsList) {
           const dsid = ds.id || ds.datasetId;
-          if (dsid && !datasetIds.includes(dsid)) datasetIds.push(dsid);
+          if (dsid && !datasets.has(dsid)) datasets.set(dsid, tid);
         }
       } catch {
         // Bỏ qua nhiệm vụ không đọc được dataset
       }
-      if (datasetIds.length >= 4) break;
+      if (datasets.size >= 4) break;
     }
 
-    for (const datasetId of datasetIds.slice(0, 3)) {
+    for (const [datasetId, taskId] of [...datasets].slice(0, 3)) {
       let works: WorkItem[] = [];
       try {
         const workPage = await request<{items?: WorkItem[]}>(`${root}/ai-videos?datasetId=${datasetId}&offset=0&limit=10`, {signal});
@@ -125,25 +132,32 @@ async function fetchProjectSurfaceFrames(project: string, signal?: AbortSignal):
 
         const [track, detPage] = await Promise.all([
           request<TelemetryTrack>(`${root}/ai-videos/${work.workId}/telemetry`, {signal}).catch(() => undefined),
-          request<{items?: DetectionRow[]}>(`${root}/ai-jobs/${work.jobId}/detections?offset=0&limit=30`, {signal}).catch(() => ({items: []})),
+          request<{items?: DetectionRow[]; jobId?: string; attemptId?: string}>(`${root}/ai-jobs/${work.jobId}/detections?offset=0&limit=30`, {signal}).catch(() => undefined),
         ]);
 
-        const dets = (detPage.items ?? []).slice(0, 24);
+        const dets = (detPage?.items ?? []).slice(0, 24);
         const candidates = await mapLimit(dets, 4, async det => {
           try {
-            return await request<CandidateDetail>(`${root}/ai-candidates/${det.detectionId}`, {signal});
+            const candidate = await request<CandidateDetail>(`${root}/ai-candidates/${det.detectionId}`, {signal});
+            if (candidate.detectionId === det.detectionId && candidate.projectId === project && candidate.jobId === work.jobId &&
+                candidate.runId === work.workId && candidate.attemptId === work.currentAttemptId && candidate.sourceVideoFileId === work.sourceVideoFileId) {
+              return candidate;
+            }
           } catch {
-            if (!det.frameFileId) return undefined;
-            return {
-              detectionId: det.detectionId,
-              frameFileId: det.frameFileId,
-              runId: work.workId,
-              attemptId: work.currentAttemptId,
-              sourceVideoFileId: work.sourceVideoFileId,
-              typeCode: det.typeCode ?? null,
-              confidence: det.confidence ?? 0,
-              timestampMs: det.timestampMs ?? 0,
-            } satisfies CandidateDetail;
+            if (det.frameFileId && detPage?.jobId === work.jobId && detPage.attemptId === work.currentAttemptId) {
+              return {
+                detectionId: det.detectionId,
+                frameFileId: det.frameFileId,
+                projectId: project,
+                jobId: work.jobId,
+                runId: work.workId,
+                attemptId: work.currentAttemptId,
+                sourceVideoFileId: work.sourceVideoFileId,
+                typeCode: det.typeCode ?? null,
+                confidence: det.confidence ?? 0,
+                timestampMs: det.timestampMs ?? 0,
+              } satisfies CandidateDetail;
+            }
           }
         });
 
@@ -153,6 +167,7 @@ async function fetchProjectSurfaceFrames(project: string, signal?: AbortSignal):
           frames.push({
             id: c.detectionId,
             frameFileId: c.frameFileId,
+            taskId,
             datasetId,
             workId: work.workId,
             jobId: work.jobId,

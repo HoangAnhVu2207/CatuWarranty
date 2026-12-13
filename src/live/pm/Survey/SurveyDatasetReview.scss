@@ -1,0 +1,88 @@
+.pmSurveyDatasetReview {
+  min-width: 0;
+
+  h3, p, summary, legend { overflow-wrap: anywhere; }
+  form > fieldset { min-width: 0; border: 0; padding: 0; margin: 0; }
+
+  .pmSurveyReviewScope {
+    display: grid;
+    gap: .75rem;
+    min-width: 0;
+    padding: 1rem;
+    margin: 0 0 .75rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+
+    label { display: grid; gap: .375rem; min-width: 0; }
+    select, textarea { width: 100%; min-width: 0; max-width: 100%; }
+  }
+
+  .pmSurveyReviewComplete { display: grid; gap: .75rem; justify-items: start; min-width: 0; }
+  .pmSurveyReviewComplete > form { width: 100%; }
+  .pmSurveyReviewComplete fieldset { display: grid; gap: .75rem; }
+  .pmSurveyReviewComplete fieldset > label:first-child { display: grid; gap: .375rem; }
+
+  .pmSurveyReviewVideos, .pmSurveyReviewResults {
+    display: grid;
+    gap: .75rem;
+    min-width: 0;
+  }
+
+  .pmSurveyVideoCard {
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: .75rem 1rem;
+    background: var(--surface);
+    min-width: 0;
+
+    summary {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: .5rem 1rem;
+      cursor: pointer;
+      font-weight: 600;
+      min-block-size: 2rem;
+    }
+  }
+
+  .pmSurveyGpsStatus {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem;
+    min-block-size: 2rem;
+    min-width: 0;
+  }
+
+  .pmSurveyGpsStatus small { overflow-wrap: anywhere; color: var(--muted-foreground); }
+
+  .pmSurveyGpsReason {
+    margin: .375rem 0 0;
+    font-size: .875rem;
+    color: var(--muted-foreground);
+    min-block-size: 1.25rem;
+  }
+
+  .pmSurveyGpsSupplementBanner {
+    display: grid;
+    gap: .75rem;
+    padding: 1rem;
+    border: 1px solid color-mix(in srgb, var(--accent, #c2410c) 40%, var(--border));
+    border-radius: var(--radius);
+    background: color-mix(in srgb, var(--accent, #c2410c) 6%, var(--surface));
+    min-width: 0;
+
+    h3, p { margin: 0; }
+  }
+
+  video {
+    display: block;
+    width: min(100%, 32rem);
+    aspect-ratio: 16 / 9;
+    object-fit: contain;
+    background: #000;
+    margin-top: .5rem;
+  }
+}

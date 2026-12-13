@@ -1,6 +1,6 @@
-import {lazy, Suspense, useMemo, useRef, useState} from 'react';
+import {lazy, Suspense, useEffect, useMemo, useRef, useState} from 'react';
 import {
-  ArrowRight, CheckCircle2, ClipboardCheck, ExternalLink, HardHat, RefreshCw, Repeat2, Route, ShieldCheck, Wrench,
+  AlertTriangle, ArrowRight, CheckCircle2, ClipboardCheck, ExternalLink, HardHat, History, RefreshCw, Repeat2, Route, ShieldCheck, Wrench,
 } from 'lucide-react';
 import {decideRoute, geometry, validLine} from '../Geometry/geometry.api';
 import {
@@ -15,23 +15,171 @@ import {ShortId, StatusPill} from '../shared/RecordMeta/RecordMeta';
 import {LockHint} from '../shared/LockHint/LockHint';
 import {PageHeader} from '../shared/PageHeader/PageHeader';
 import {TabBar} from '../shared/TabBar/TabBar';
-import {cleanRouteName, reasonLabel, statusLabel} from '../core/labels';
+import {cleanRouteName, formatDateTime, reasonLabel, statusLabel} from '../core/labels';
 import {workspaceHref} from '../core/navigation';
+import {reportReason, type Availability, type Page, type ReportEvent} from '../Operations/reporting.api';
 import './Approvals.scss';
 
-const RouteMap = lazy(() => import('../shared/RouteMap/RouteMap'));
+import RouteMap from '../shared/RouteMap/RouteMap';
 
 type ApprovalTab = 'geometry' | 'repair-plan' | 'repair-final' | 'closure' | 'transfer';
+type ApprovalMode = 'pending' | 'history';
+type HistoryCategory = 'all' | 'geometry' | 'repair' | 'lifecycle';
+type TimelineResponse = Page<ReportEvent> & {availability?: Availability};
 
-export default function Approvals({project, initialTab}: {project: string; initialTab?: string}) {
+type DecisionMeta = {
+  category: Exclude<HistoryCategory, 'all'>;
+  label: string;
+  tone: 'ok' | 'wait' | 'issue' | 'neutral';
+};
+
+const VALID_TABS: ApprovalTab[] = ['geometry', 'repair-plan', 'repair-final', 'closure', 'transfer'];
+const VALID_HISTORY_KINDS: HistoryCategory[] = ['all', 'geometry', 'repair', 'lifecycle'];
+
+function isApprovalTab(value?: string): value is ApprovalTab {
+  return Boolean(value && VALID_TABS.includes(value as ApprovalTab));
+}
+
+function readHistoryFilter(value: string | null): HistoryCategory {
+  return value && VALID_HISTORY_KINDS.includes(value as HistoryCategory) ? (value as HistoryCategory) : 'all';
+}
+
+const REPAIR_SOURCES = new Set(['repairitem', 'repairdecision']);
+const GEOMETRY_SOURCES = new Set(['roadgeometrydraft', 'roadgeometry', 'roadsegment']);
+const LIFECYCLE_SOURCES = new Set(['project', 'lifecycledecision', 'projectlifecycle']);
+
+const REPAIR_DECISIONS: Record<string, Omit<DecisionMeta, 'category'>> = {
+  repair_approved: {label: 'Đã duyệt phương án sửa chữa', tone: 'ok'},
+  repair_plan_approved: {label: 'Đã duyệt phương án sửa chữa', tone: 'ok'},
+  repair_final_confirmed: {label: 'Đã xác nhận hoàn tất sửa chữa', tone: 'ok'},
+  repairfinalconfirmed: {label: 'Đã xác nhận hoàn tất sửa chữa', tone: 'ok'},
+  repair_decision_corrected: {label: 'Đã đính chính quyết định sửa chữa', tone: 'issue'},
+  repairdecisioncorrected: {label: 'Đã đính chính quyết định sửa chữa', tone: 'issue'},
+  repair_rejected: {label: 'Đã trả lại phương án sửa chữa', tone: 'issue'},
+  repair_plan_rejected: {label: 'Đã trả lại phương án sửa chữa', tone: 'issue'},
+};
+
+const GEOMETRY_DECISIONS: Record<string, Omit<DecisionMeta, 'category'>> = {
+  road_geometry_confirmed: {label: 'Đã xác nhận tim tuyến', tone: 'ok'},
+  geometry_confirmed: {label: 'Đã xác nhận tim tuyến', tone: 'ok'},
+  roadgeometryconfirmed: {label: 'Đã xác nhận tim tuyến', tone: 'ok'},
+  road_geometry_rejected: {label: 'Đã trả lại bản trình tim tuyến', tone: 'issue'},
+  geometry_rejected: {label: 'Đã trả lại bản trình tim tuyến', tone: 'issue'},
+  roadgeometryrejected: {label: 'Đã trả lại bản trình tim tuyến', tone: 'issue'},
+};
+
+const LIFECYCLE_DECISIONS: Record<string, Omit<DecisionMeta, 'category'>> = {
+  construction_confirmed: {label: 'Đã xác nhận hoàn thành thi công', tone: 'ok'},
+  confirm_construction: {label: 'Đã xác nhận hoàn thành thi công', tone: 'ok'},
+  confirmconstruction: {label: 'Đã xác nhận hoàn thành thi công', tone: 'ok'},
+  project_construction_confirmed: {label: 'Đã xác nhận hoàn thành thi công', tone: 'ok'},
+  operational_closure_confirmed: {label: 'Đã xác nhận đóng vận hành dự án', tone: 'ok'},
+  confirm_operational_closure: {label: 'Đã xác nhận đóng vận hành dự án', tone: 'ok'},
+  confirmoperationalclosure: {label: 'Đã xác nhận đóng vận hành dự án', tone: 'ok'},
+  project_operational_closure_confirmed: {label: 'Đã xác nhận đóng vận hành dự án', tone: 'ok'},
+  transfer_accepted: {label: 'Đã tiếp nhận chuyển giao nghĩa vụ', tone: 'ok'},
+  accept_transfer: {label: 'Đã tiếp nhận chuyển giao nghĩa vụ', tone: 'ok'},
+  accepttransfer: {label: 'Đã tiếp nhận chuyển giao nghĩa vụ', tone: 'ok'},
+  obligation_transfer_accepted: {label: 'Đã tiếp nhận chuyển giao nghĩa vụ', tone: 'ok'},
+  transfer_rejected: {label: 'Đã từ chối chuyển giao nghĩa vụ', tone: 'issue'},
+  reject_transfer: {label: 'Đã từ chối chuyển giao nghĩa vụ', tone: 'issue'},
+  rejecttransfer: {label: 'Đã từ chối chuyển giao nghĩa vụ', tone: 'issue'},
+  obligation_transfer_rejected: {label: 'Đã từ chối chuyển giao nghĩa vụ', tone: 'issue'},
+};
+
+function matchDecisionEvent(ev: ReportEvent): DecisionMeta | null {
+  const src = (ev.source?.type ?? '').trim().toLowerCase();
+  const key = (ev.action ?? '').trim().toLowerCase().replace(/[.\-\s]+/g, '_');
+  if (!src || !key) return null;
+  if (REPAIR_SOURCES.has(src) && REPAIR_DECISIONS[key]) {
+    return {category: 'repair', ...REPAIR_DECISIONS[key]};
+  }
+  if (GEOMETRY_SOURCES.has(src) && GEOMETRY_DECISIONS[key]) {
+    return {category: 'geometry', ...GEOMETRY_DECISIONS[key]};
+  }
+  if (LIFECYCLE_SOURCES.has(src) && LIFECYCLE_DECISIONS[key]) {
+    return {category: 'lifecycle', ...LIFECYCLE_DECISIONS[key]};
+  }
+  return null;
+}
+
+function decisionHref(
+  project: string,
+  ev: ReportEvent,
+  meta: DecisionMeta,
+  repairs: {pack: string; item: RepairItem}[],
+): {href: string; label: string} {
+  const id = ev.source?.id ?? '';
+  if (meta.category === 'geometry') {
+    return {href: workspaceHref(project, 'geometry'), label: 'Mở màn Tuyến'};
+  }
+  if (meta.category === 'repair') {
+    const match = repairs.find(r => r.item.id === id);
+    if (match) {
+      return {href: repairItemHref(project, match.pack, match.item.id), label: 'Mở hồ sơ sửa chữa'};
+    }
+    return {href: workspaceHref(project, 'repairs'), label: 'Mở danh sách sửa chữa'};
+  }
+  return {href: workspaceHref(project, 'lifecycle'), label: 'Mở màn Vòng đời dự án'};
+}
+
+export default function Approvals({
+  project,
+  initialTab,
+  queryString = '',
+  onQueryChange,
+}: {
+  project: string;
+  initialTab?: string;
+  queryString?: string;
+  onQueryChange?: (tab: string | undefined, query: string) => void;
+}) {
   const {capabilities} = usePreviewConfig();
   const [refresh, setRefresh] = useState(0);
-  const [tab, setTab] = useState<ApprovalTab>(() => {
-    if (initialTab === 'geometry' || initialTab === 'repair-plan' || initialTab === 'repair-final' ||
-        initialTab === 'closure' || initialTab === 'transfer') return initialTab;
-    return 'geometry';
-  });
+  const initialParams = useMemo(() => new URLSearchParams(queryString), [queryString]);
+  const [mode, setModeState] = useState<ApprovalMode>(() =>
+    initialTab === 'history' || initialParams.get('mode') === 'history' ? 'history' : 'pending',
+  );
+  const [tab, setTabState] = useState<ApprovalTab>(() => (isApprovalTab(initialTab) ? initialTab : 'geometry'));
+  const [historyFilter, setHistoryFilterState] = useState<HistoryCategory>(() =>
+    readHistoryFilter(initialParams.get('kind')),
+  );
   const [notice, setNotice] = useState('');
+
+  useEffect(() => {
+    const params = new URLSearchParams(queryString);
+    setModeState(initialTab === 'history' || params.get('mode') === 'history' ? 'history' : 'pending');
+    if (isApprovalTab(initialTab)) setTabState(initialTab);
+    setHistoryFilterState(readHistoryFilter(params.get('kind')));
+  }, [initialTab, queryString]);
+
+  function syncUrl(nextMode: ApprovalMode, nextTab: ApprovalTab, nextFilter: HistoryCategory) {
+    const params = new URLSearchParams();
+    if (nextMode === 'history') {
+      params.set('mode', 'history');
+      if (nextFilter !== 'all') params.set('kind', nextFilter);
+    }
+    const q = params.toString();
+    if (onQueryChange) {
+      onQueryChange(nextMode === 'pending' && nextTab !== 'geometry' ? nextTab : undefined, q);
+    }
+  }
+
+  function setMode(nextMode: ApprovalMode) {
+    setModeState(nextMode);
+    syncUrl(nextMode, tab, historyFilter);
+  }
+
+  function setTab(nextTab: ApprovalTab) {
+    setTabState(nextTab);
+    if (mode !== 'pending') setModeState('pending');
+    syncUrl('pending', nextTab, historyFilter);
+  }
+
+  function setHistoryFilter(nextFilter: HistoryCategory) {
+    setHistoryFilterState(nextFilter);
+    syncUrl('history', tab, nextFilter);
+  }
 
   // Inline decision state for Geometry tab
   const [geoReason, setGeoReason] = useState('');
@@ -56,10 +204,28 @@ export default function Approvals({project, initialTab}: {project: string; initi
   const repairState = useResource(`approvals-repairs/${project}/${refresh}`, signal => repairItems(project, signal));
   const lifePath = `/projects/${project}/lifecycle`;
   const lifeState = useResource(`approvals-life/${project}/${refresh}`, signal => request<LifecycleView>(lifePath, {signal}));
+  const timelineState = useResource(
+    mode === 'history' ? `approvals-history/${project}/${refresh}` : '',
+    signal => mode === 'history'
+      ? request<TimelineResponse>(
+          `/projects/${project}/reports/timeline?aggregateType=Project&aggregateId=${encodeURIComponent(project)}&pageSize=50`,
+          {signal},
+        )
+      : Promise.resolve<TimelineResponse>({items: []}),
+  );
 
   const geom = geomState.data;
   const repairs = repairState.data ?? [];
   const life = updatedLifecycle ?? lifeState.data;
+
+  const failedSources = [
+    geomState.error ? 'Tim tuyến' : '',
+    repairState.error ? 'Hồ sơ sửa chữa' : '',
+    lifeState.error ? 'Vòng đời dự án' : '',
+  ].filter(Boolean);
+  const sourcesLoading = !failedSources.length && (
+    geomState.data === undefined || repairState.data === undefined || lifeState.data === undefined
+  );
 
   const draftStatus = geom?.draft.status.toUpperCase() ?? '';
   const pendingGeometry = draftStatus === 'SUBMITTED' ? 1 : 0;
@@ -72,10 +238,17 @@ export default function Approvals({project, initialTab}: {project: string; initi
     () => repairs.filter(r => isNormalRepair(r.item) && r.item.state === 'Reviewed'),
     [repairs],
   );
-  const confirmedRepairs = useMemo(
-    () => repairs.filter(r => isNormalRepair(r.item) && r.item.state === 'Confirmed'),
-    [repairs],
-  );
+
+  const decisionHistory = useMemo(() => {
+    const matched: {ev: ReportEvent; meta: DecisionMeta}[] = [];
+    for (const ev of timelineState.data?.items ?? []) {
+      const meta = matchDecisionEvent(ev);
+      if (!meta) continue;
+      if (historyFilter !== 'all' && meta.category !== historyFilter) continue;
+      matched.push({ev, meta});
+    }
+    return matched;
+  }, [timelineState.data, historyFilter]);
 
   const closureMetrics = useMemo(() => {
     if (!life) return {awaitingConstruction: 0, closureEligible: false, transferOffers: 0, transferable: 0};
@@ -203,11 +376,19 @@ export default function Approvals({project, initialTab}: {project: string; initi
   return <section className="stack approvalsPage">
     <PageHeader
       title="Trung tâm Nghiệm thu"
-      subtitle="Tập trung toàn bộ hồ sơ PM trình Giám sát viên thẩm duyệt theo từng hạng mục riêng biệt."
+      subtitle="Mặc định hiển thị hồ sơ chờ Giám sát viên xử lý; chuyển sang Lịch sử để đối chiếu các quyết định đã ghi nhận."
       actions={<>
-        <span className={'approvalsTotalBadge' + (totalPending > 0 ? ' hasPending' : '')}>
+        <span className={'approvalsTotalBadge' + (totalPending > 0 ? ' hasPending' : '') + (failedSources.length ? ' hasError' : '')}>
           <ShieldCheck size={16} aria-hidden="true"/>
-          {totalPending > 0 ? `${totalPending} hồ sơ chờ duyệt` : 'Không có hồ sơ tồn đọng'}
+          {sourcesLoading
+            ? 'Đang tổng hợp hàng đợi…'
+            : failedSources.length > 0
+              ? totalPending > 0
+                ? `${totalPending}+ chờ duyệt (thiếu nguồn)`
+                : 'Chưa đủ dữ liệu nguồn'
+              : totalPending > 0
+                ? `${totalPending} hồ sơ chờ duyệt`
+                : 'Không có hồ sơ tồn đọng'}
         </span>
         <button type="button" className="secondary" onClick={reloadAll}>
           <RefreshCw size={15} aria-hidden="true"/>Làm mới
@@ -217,16 +398,114 @@ export default function Approvals({project, initialTab}: {project: string; initi
 
     {notice && <p className="approvalsNotice" role="status">{notice}</p>}
 
-    <TabBar
+    {failedSources.length > 0 && mode === 'pending' && (
+      <div className="approvalsSourceWarn" role="alert">
+        <AlertTriangle size={16} aria-hidden="true"/>
+        <span>Chưa tải được dữ liệu từ: <strong>{failedSources.join(', ')}</strong>. Các nguồn còn lại vẫn hiển thị bình thường.</span>
+        <button type="button" className="secondary" onClick={reloadAll}>Thử tải lại</button>
+      </div>
+    )}
+
+    <div className="approvalsModeBar" role="group" aria-label="Chế độ xem nghiệm thu">
+      <button
+        type="button"
+        className={'approvalsModeBtn' + (mode === 'pending' ? ' isActive' : '')}
+        aria-pressed={mode === 'pending'}
+        onClick={() => setMode('pending')}
+      >
+        <ShieldCheck size={15} aria-hidden="true"/>
+        Chờ tôi xử lý
+      </button>
+      <button
+        type="button"
+        className={'approvalsModeBtn' + (mode === 'history' ? ' isActive' : '')}
+        aria-pressed={mode === 'history'}
+        onClick={() => setMode('history')}
+      >
+        <History size={15} aria-hidden="true"/>
+        Lịch sử
+      </button>
+    </div>
+
+    {mode === 'pending' && <TabBar
       ariaLabel="Phân loại nghiệm thu của Giám sát viên"
       active={tab}
       onChange={setTab}
       items={tabs.map(({id, label, count, icon: Icon}) => ({
         id, label, badge: count, hot: count > 0, icon: <Icon size={16} aria-hidden="true"/>,
       }))}
-    />
+    />}
 
-    {tab === 'geometry' && <div className="panel stack approvalsPanel" role="tabpanel" aria-label="Nghiệm thu tim tuyến">
+    {mode === 'history' && <div className="panel stack approvalsPanel" role="region" aria-label="Lịch sử quyết định nghiệm thu">
+      <div className="approvalsSectionHead">
+        <h2>Lịch sử quyết định đã xử lý</h2>
+        <div className="approvalsHistoryFilters" role="group" aria-label="Lọc lịch sử theo loại hồ sơ">
+          {([
+            ['all', 'Tất cả'],
+            ['geometry', 'Tim tuyến'],
+            ['repair', 'Sửa chữa'],
+            ['lifecycle', 'Vòng đời'],
+          ] as const).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              className={'approvalsChip' + (historyFilter === key ? ' isActive' : '')}
+              aria-pressed={historyFilter === key}
+              onClick={() => setHistoryFilter(key)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <ResourceState state={timelineState} loading="Đang tải lịch sử quyết định từ nhật ký hệ thống…"/>
+
+      {timelineState.data?.availability && timelineState.data.availability.availability !== 'AVAILABLE' && (
+        <div className="approvalsCoverageBanner" role="status" data-availability={timelineState.data.availability.availability}>
+          <AlertTriangle size={16} aria-hidden="true"/>
+          <div>
+            <strong>
+              Độ bao phủ nguồn lịch sử: {statusLabel(timelineState.data.availability.availability)}
+            </strong>
+            {timelineState.data.availability.reasonCodes.length > 0 && (
+              <p>{timelineState.data.availability.reasonCodes.map(reportReason).join(' · ')}</p>
+            )}
+          </div>
+        </div>
+      )}
+
+      {timelineState.data && !decisionHistory.length && (
+        <EmptyState title="Chưa có quyết định nghiệm thu nào được ghi nhận trong lịch sử.">
+          Hệ thống chỉ hiển thị các quyết định thực tế đã lưu trong nhật ký, không suy diễn từ trạng thái hiện hành của hồ sơ.
+        </EmptyState>
+      )}
+
+      {decisionHistory.length > 0 && (
+        <ul className="approvalsHistoryList" aria-label="Danh sách quyết định đã xử lý">
+          {decisionHistory.map(({ev, meta}) => {
+            const link = decisionHref(project, ev, meta, repairs);
+            return (
+              <li key={ev.eventId} className="approvalsHistoryItem">
+                <div className="approvalsHistoryMain">
+                  <div className="approvalsInlineMeta">
+                    <StatusPill tone={meta.tone}>{meta.label}</StatusPill>
+                    {ev.source?.id && <ShortId value={ev.source.id} label="mã hồ sơ" compact/>}
+                    <time dateTime={ev.occurredAt} className="approvalsHistoryTime">{formatDateTime(ev.occurredAt)}</time>
+                    {ev.actorDisplay && <span className="approvalsHistoryActor">Người thực hiện: {ev.actorDisplay}</span>}
+                  </div>
+                </div>
+                <a className="secondary recordLink" href={link.href}>
+                  {link.label} <ArrowRight size={14} aria-hidden="true"/>
+                </a>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>}
+
+    {mode === 'pending' && tab === 'geometry' && <div className="panel stack approvalsPanel" role="tabpanel" aria-label="Nghiệm thu tim tuyến">
       <div className="approvalsSectionHead">
         <h2>Nghiệm thu bản trình tim tuyến</h2>
         <a className="secondary recordLink" href={workspaceHref(project, 'geometry')}>
@@ -291,13 +570,11 @@ export default function Approvals({project, initialTab}: {project: string; initi
           title="Chưa có bản trình tim tuyến ở trạng thái chờ duyệt"
           reason={`Bản trình hiện tại đang ở trạng thái "${statusLabel(geom.draft.status)}".`}
           solution="Chỉ khi PM nộp bản trình mới (chờ duyệt), nút Xác nhận / Trả lại mới mở để Giám sát viên phê duyệt."
-          actionHref={workspaceHref(project, 'geometry')}
-          actionLabel="Xem chi tiết tuyến & đoạn"
         />}
       </>}
     </div>}
 
-    {tab === 'repair-plan' && <div className="panel stack approvalsPanel" role="tabpanel" aria-label="Duyệt phương án sửa chữa">
+    {mode === 'pending' && tab === 'repair-plan' && <div className="panel stack approvalsPanel" role="tabpanel" aria-label="Duyệt phương án sửa chữa">
       <div className="approvalsSectionHead">
         <h2>Phương án sửa chữa tiêu chuẩn chờ duyệt ({planQueue.length})</h2>
         <a className="secondary recordLink" href={workspaceHref(project, 'repairs')}>
@@ -393,16 +670,16 @@ export default function Approvals({project, initialTab}: {project: string; initi
       </div>}
     </div>}
 
-    {tab === 'repair-final' && <div className="panel stack approvalsPanel" role="tabpanel" aria-label="Nghiệm thu hoàn tất sửa chữa">
+    {mode === 'pending' && tab === 'repair-final' && <div className="panel stack approvalsPanel" role="tabpanel" aria-label="Nghiệm thu hoàn tất sửa chữa">
       <div className="approvalsSectionHead">
-        <h2>Nghiệm thu hoàn tất sửa chữa Normal ({finalQueue.length} chờ xác nhận · {confirmedRepairs.length} đã xác nhận)</h2>
+        <h2>Nghiệm thu hoàn tất sửa chữa ({finalQueue.length} chờ xác nhận)</h2>
         <a className="secondary recordLink" href={workspaceHref(project, 'repairs')}>
           Mở toàn bộ Hồ sơ sửa chữa <ExternalLink size={14} aria-hidden="true"/>
         </a>
       </div>
       <ResourceState state={repairState} loading="Đang tải danh sách hạng mục chờ nghiệm thu…"/>
       {repairState.data && !finalQueue.length && <EmptyState title="Chưa có hạng mục nào chờ xác nhận hoàn tất.">
-        Sau khi Đội sửa chữa nộp ảnh Trước/Sau và PM duyệt bước rà soát (<code>Reviewed</code>), hạng mục sẽ hiện tại đây để Giám sát viên nghiệm thu cuối.
+        Sau khi Đội sửa chữa nộp ảnh Trước/Sau và PM duyệt bước rà soát, hạng mục sẽ hiện tại đây để Giám sát viên nghiệm thu cuối. Chuyển sang mục Lịch sử để xem các quyết định đã lưu.
       </EmptyState>}
       {finalQueue.length > 0 && <div className="approvalsCardList">
         {finalQueue.map(row => <article key={row.item.id} className="approvalsItemCard">
@@ -434,21 +711,9 @@ export default function Approvals({project, initialTab}: {project: string; initi
           />}
         </article>)}
       </div>}
-
-      {confirmedRepairs.length > 0 && <div className="approvalsSubList">
-        <h3>Đã xác nhận hoàn tất gần đây ({confirmedRepairs.length}) — có thể mở đính chính nếu cần</h3>
-        <div className="approvalsMiniRows">
-          {confirmedRepairs.slice(0, 8).map(row => <a key={row.item.id} className="approvalsMiniRow"
-            href={repairItemHref(project, row.pack, row.item.id)}>
-            <ShortId value={row.item.id} label="mã hạng mục" compact/>
-            <StatusPill tone="ok">Đã xác nhận hoàn tất</StatusPill>
-            <span>Mở hồ sơ / Đính chính <ArrowRight size={13}/></span>
-          </a>)}
-        </div>
-      </div>}
     </div>}
 
-    {tab === 'closure' && <div className="panel stack approvalsPanel" role="tabpanel" aria-label="Nghiệm thu thi công và Đóng dự án">
+    {mode === 'pending' && tab === 'closure' && <div className="panel stack approvalsPanel" role="tabpanel" aria-label="Nghiệm thu thi công và Đóng dự án">
       <div className="approvalsSectionHead">
         <h2>Hoàn thành thi công &amp; Đóng dự án</h2>
         <a className="secondary recordLink" href={workspaceHref(project, 'lifecycle')}>
@@ -500,7 +765,7 @@ export default function Approvals({project, initialTab}: {project: string; initi
       </>}
     </div>}
 
-    {tab === 'transfer' && <div className="panel stack approvalsPanel" role="tabpanel" aria-label="Chuyển giao nghĩa vụ">
+    {mode === 'pending' && tab === 'transfer' && <div className="panel stack approvalsPanel" role="tabpanel" aria-label="Chuyển giao nghĩa vụ">
       <div className="approvalsSectionHead">
         <h2>Chuyển giao &amp; Tiếp nhận nghĩa vụ bảo hành</h2>
         <a className="secondary recordLink" href={workspaceHref(project, 'lifecycle')}>

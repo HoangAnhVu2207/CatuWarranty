@@ -66,6 +66,10 @@ export async function supervisorAccount() {
   return actorAccount(await demoAccounts(), 'SUPERVISOR');
 }
 
+export async function pmAccount() {
+  return actorAccount(await demoAccounts(), 'PM');
+}
+
 function fillStudioLogin(frame, role, account) {
   return frame.evaluate(({origin, environment, role, email, password}) => {
     if (location.origin !== origin || document.documentElement.dataset.backend !== environment) return false;

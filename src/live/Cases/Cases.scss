@@ -76,19 +76,15 @@
   width: 100%;
   padding: 0;
   overflow: hidden;
-  border-radius: 9px;
+  border-radius: 10px;
   background: var(--surface-soft, #f6f0e8);
-  aspect-ratio: 4 / 3;
-  max-height: 210px;
 }
 .caseImageButton img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
   transition: transform 200ms ease;
 }
-.caseImageButton:hover img { transform: scale(1.03); }
+@media (prefers-reduced-motion: no-preference) {
+  .caseImageButton:hover img { transform: scale(1.03); }
+}
 .caseImageFallback {
   display: grid;
   place-content: center;
@@ -96,7 +92,7 @@
   gap: 6px;
   width: 100%;
   padding: 8px;
-  min-height: 140px;
+  min-height: 92px;
   background: var(--surface-soft, #f6f0e8);
   color: var(--muted);
   border-radius: 9px;
@@ -104,9 +100,24 @@
 }
 .caseMapCard h2, .caseCandidates h2, .caseHistory h2, .caseCommands h2 { font-size: 16.5px; margin: 0; }
 .caseMapViewport {
-  border-radius: 12px;
-  overflow: hidden;
-  border: 1px solid var(--line);
+  min-height: clamp(420px, calc(100dvh - 300px), 700px);
+  height: auto;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: visible;
+  overflow-anchor: none;
+  .routeMapWrap {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .routeMap {
+    flex: 1;
+    min-height: 0;
+    height: auto;
+  }
   .routeMapShell { min-height: 250px; height: 268px; }
 }
 .caseCandidates h2 { scroll-margin-top: 83px; }
@@ -163,18 +174,34 @@
 }
 .caseMapHeader {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
 }
-.caseMapToggle {
+.caseMapControls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+.cases button.caseMapToggle {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 34px !important;
-  padding: 4px 11px;
-  font-size: 12.5px;
+  min-height: 44px;
+  padding: 6px 12px;
+  font-size: 13px;
+  white-space: nowrap;
+  &[aria-disabled='true'] {
+    opacity: 0.65;
+    cursor: progress;
+  }
+}
+.caseMapGps {
+  margin: 0;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
 }
 .caseLinkedDefects h2 { font-size: 15.5px; margin: 0; }
 .caseDefectHeader {
@@ -233,4 +260,14 @@
 }
 @media (max-width: 520px) {
   .casePhotoGroup .recordPhotos { grid-template-columns: minmax(0, 1fr); }
+}
+
+.caseScopeHint {
+  margin: 0;
+  padding: 9px 13px;
+  border-radius: 10px;
+  background: var(--surface-soft, #f5f2ec);
+  border: 1px solid var(--line);
+  font-size: 13px;
+  color: var(--muted);
 }

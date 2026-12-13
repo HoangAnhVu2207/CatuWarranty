@@ -134,3 +134,10 @@
 @media (max-width: 520px) {
   .personnelFilters { grid-template-columns: minmax(0, 1fr); }
 }
+
+.personnelContactCell,
+.personnelTableName span {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}

@@ -19,6 +19,9 @@
   border-color: color-mix(in srgb, var(--orange) 45%, var(--line));
   color: var(--accent-strong, var(--accent));
 }
+@media (max-width: 1180px) {
+  .supGuideTrigger { padding: 0 9px; gap: 5px; }
+}
 
 .appGuideDialog {
   margin: auto 0 auto auto;
@@ -250,6 +253,6 @@
 }
 
 @media (max-width: 640px) {
-  .supGuideTrigger span { display: none; }
+  .supGuideTrigger .supGuideTriggerLabel { display: none; }
   .supGuideTrigger { padding: 0 9px; }
 }

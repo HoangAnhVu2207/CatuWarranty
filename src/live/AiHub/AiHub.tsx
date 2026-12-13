@@ -14,13 +14,13 @@ import {PageHeader} from '../shared/PageHeader/PageHeader';
 import {KpiCard, KpiStrip} from '../shared/KpiCard/KpiCard';
 import {SearchInput} from '../shared/SearchInput/SearchInput';
 import {MediaPreviewCard} from '../shared/MediaPreviewCard/MediaPreviewCard';
-import {loadProjectSurfaceFrames, type SurfaceFrame} from '../shared/RouteMap/surface-frames.api';
+import {framePreviewSrc, loadProjectSurfaceFrames, type SurfaceFrame} from '../shared/RouteMap/surface-frames.api';
 import {defectName, formatDateTime, statusLabel} from '../core/labels';
 import {workspaceHref} from '../core/navigation';
 import './AiHub.scss';
 
 type TaskRow = {id: string; taskId?: string; status?: string; operatorDisplayName?: string; createdAt?: string; dueAt?: string};
-type DatasetRow = {id: string; datasetId?: string; createdAt?: string; status?: string};
+type DatasetRow = {id: string; datasetId?: string; submittedAt?: string; createdAt?: string; status?: string};
 type WorkRow = {workId: string; sourceVideoFileId: string; jobId: string; currentAttemptId: string; state: string; errorCode?: string};
 
 type AiEntry = {
@@ -74,15 +74,24 @@ async function loadProjectAiWorks(project: string, signal: AbortSignal): Promise
       const datasetId = ds.id || ds.datasetId;
       if (!datasetId) continue;
       try {
-        const workPage = await request<{items?: WorkRow[]}>(`${root}/ai-videos?datasetId=${datasetId}&offset=0&limit=25`, {signal});
-        for (const work of workPage.items ?? []) {
+        const workRows: WorkRow[] = [];
+        for (;;) {
+          const workPage = await request<{items?: WorkRow[]; hasMore?: boolean}>(
+            `${root}/ai-videos?datasetId=${datasetId}&offset=${workRows.length}&limit=50`,
+            {signal},
+          );
+          const items = workPage.items ?? [];
+          workRows.push(...items);
+          if (!workPage.hasMore || !items.length) break;
+        }
+        for (const work of workRows) {
           entries.push({
             taskId,
             operatorName: task.operatorDisplayName || 'Kỹ thuật bay',
             datasetId,
             work,
             isBaseline: baselineIds.has(datasetId),
-            createdAt: ds.createdAt || task.createdAt,
+            createdAt: ds.submittedAt || ds.createdAt || task.createdAt,
           });
         }
       } catch {
@@ -185,17 +194,17 @@ export default function AiHub({project}: {project: string}) {
       </EmptyState>}
 
       {filtered.length > 0 && viewMode === 'cards' && <div className="rgMediaGrid">
-        {filtered.map((row, idx) => {
-          const workFrames = framesByWork.get(row.work.workId) ?? [];
-          const allFrames = framesState.data?.frames ?? [];
-          const cover = workFrames[0] ?? (allFrames.length ? allFrames[idx % allFrames.length] : undefined);
-          const imgSrc = cover ? `/api/v1/files/${encodeURIComponent(cover.frameFileId)}/content` : undefined;
+        {filtered.map(row => {
+          const workFrames = framesByWork.get(row.work.workId)?.filter(frame => frame.datasetId === row.datasetId) ?? [];
+          const cover = workFrames[0];
           const videoHref = workspaceHref(project, `dataset/${row.datasetId}/${row.work.workId}`);
           const detailHref = workspaceHref(project, `dataset/${row.datasetId}`);
           return <MediaPreviewCard
             key={row.work.workId}
+            kind="video"
             href={videoHref}
-            imageSrc={imgSrc}
+            imageSrc={framePreviewSrc(cover)}
+            pending={['Ingested', 'ArtifactsReady'].includes(row.work.state) && !framesState.data && !framesState.error}
             imageAlt={`Ảnh mặt đường AI lượt #${row.work.workId.slice(0, 4)}`}
             topLeft={<StatusPill tone={workTone(row.work.state)}>
               {workLabels[row.work.state] ?? statusLabel(row.work.state)}
@@ -213,7 +222,7 @@ export default function AiHub({project}: {project: string}) {
             subtitle={`Kỹ thuật bay: ${row.operatorName}${row.createdAt ? ' · ' + formatDateTime(row.createdAt) : ''}`}
             meta={<>
               <span>Lượt AI: <ShortId value={row.work.workId} label="mã lượt video AI" compact/></span>
-              <span>Dataset: <ShortId value={row.datasetId} label="mã lượt nộp" compact/></span>
+              <span>Lượt nộp: <ShortId value={row.datasetId} label="mã lượt nộp" compact/></span>
             </>}
             actions={<div className="aiHubRowBtns">
               <a className="aiHubPrimaryLink" href={videoHref}>

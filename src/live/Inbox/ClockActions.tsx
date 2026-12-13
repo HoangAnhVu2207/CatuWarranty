@@ -10,6 +10,8 @@ import {useCheckedCommand} from '../core/useCheckedCommand';
 import './ClockActions.scss';
 
 const allowedKinds = ['ProjectManagerReview','SupervisorInitialApproval','SupervisorFinalConfirmation','SupervisorEscalation'];
+export const canEditClock = (clock: Clock, manageLifecycle?: boolean) =>
+  manageLifecycle === true && !!clock.version && !clock.completedAt && allowedKinds.includes(clock.kind);
 const vietnamDate = new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Ho_Chi_Minh'});
 type Extension = {newDueAt:string;reason:string};
 type Appointment = {assigneeId:string;reason:string};
@@ -22,7 +24,7 @@ export function ClockActions({clock,saved,reload}:{
   const {id,projectId,kind,version} = clock;
   const [open,setOpen] = useState<ClockCommand['path']>();
   const [validation,setValidation] = useState('');
-  const canEdit = capabilities.manageLifecycle && !!version && !clock.completedAt && allowedKinds.includes(kind);
+  const canEdit = canEditClock(clock, capabilities.manageLifecycle);
   const canAppoint = canEdit && kind!=='SupervisorEscalation';
   const role = kind==='ProjectManagerReview' ? 'PM' : 'SUPERVISOR';
   const today = vietnamDate.format(new Date());

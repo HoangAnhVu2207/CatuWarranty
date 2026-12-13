@@ -4,31 +4,87 @@
   max-width: 100%;
   overflow-x: auto;
   scrollbar-width: thin;
+
+  /* Cam đất (Terracotta #c2410c) TabBar theme */
+  [role="tablist"] {
+    background: transparent;
+  }
+
+  > div {
+    background: color-mix(in oklab, #c2410c 7%, var(--surface, #fff));
+    border-color: color-mix(in oklab, #c2410c 22%, var(--border, #e5e7eb));
+    border-radius: 12px;
+  }
 }
+
 .rgTabBar {
   max-width: 100%;
   overflow-x: auto;
+  gap: 4px;
+  padding: 4px;
 }
+
+.rgArcTabs .rgTabBtn {
+  color: color-mix(in oklab, #7c2d12 72%, var(--text-muted, #57534e));
+  font-weight: 500;
+  border-radius: 9px;
+  transition: color 0.16s ease, background-color 0.16s ease;
+
+  &:hover:not([data-state="active"]) {
+    color: #9a3412;
+    background: color-mix(in oklab, #c2410c 10%, transparent);
+  }
+
+  &[data-state="active"],
+  &.isActive {
+    color: #ffffff;
+    font-weight: 600;
+
+    /* Gliding motion selection pill rendered by Arc TabsTrigger */
+    > span:first-child:not(:last-child) {
+      background: #c2410c;
+      border-color: #9a3412;
+      box-shadow: 0 2px 8px color-mix(in oklab, #c2410c 30%, transparent);
+    }
+
+    .rgTabCount {
+      background: rgba(255, 255, 255, 0.22);
+      color: #ffffff;
+    }
+
+    .rgTabCount.isHot {
+      background: #ffffff;
+      color: #c2410c;
+    }
+  }
+}
+
 .rgTabInner {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   white-space: nowrap;
 }
+
 .rgTabCount {
-  min-width: 20px;
-  height: 20px;
-  padding: 0 6px;
-  border-radius: var(--radius-pill);
+  min-width: 22px;
+  min-height: 22px;
+  padding: 0 7px;
+  border-radius: var(--radius-pill, 999px);
   display: inline-grid;
   place-items: center;
-  font-size: 0.74rem;
-  font-weight: 650;
+  font-family: var(--rg-font-ui);
+  font-size: var(--rg-text-meta, 0.8125rem);
+  font-weight: 600;
+  line-height: var(--rg-leading-control, 1.35);
   font-variant-numeric: tabular-nums;
-  background: color-mix(in oklab, var(--foreground) 8%, transparent);
-  color: var(--text-secondary);
+  background: color-mix(in oklab, #c2410c 12%, transparent);
+  color: #9a3412;
 }
+
 .rgTabCount.isHot {
-  background: var(--accent);
-  color: var(--accent-foreground);
+  background: #c2410c;
+  color: #ffffff;
 }
+
+.rgTabCount.isPending { visibility: hidden; }

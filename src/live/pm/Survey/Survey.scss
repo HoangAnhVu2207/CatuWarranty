@@ -1,0 +1,353 @@
+.pmWorkspace .pmSurvey {
+  width: 100%;
+  min-width: 0;
+  gap: 20px;
+
+  .rgKpiStrip {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+    gap: 14px;
+  }
+
+  .rgKpiCard {
+    background: var(--rg-surface, #ffffff);
+    border: 1px solid var(--rg-border, #e7dfd5);
+    border-radius: 14px;
+    padding: 16px 18px;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .rgKpiMeta {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+
+    > span {
+      font-size: var(--rg-text-label);
+      line-height: var(--rg-leading-control);
+      font-weight: 600;
+      color: var(--rg-muted, #57534e);
+    }
+
+    > strong {
+      font-family: var(--rg-font-data, 'IBM Plex Mono', monospace);
+      font-size: var(--rg-text-kpi);
+      line-height: var(--rg-leading-kpi);
+      font-weight: 700;
+      color: var(--rg-ink, #292524);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+
+      .pmSurveyKpiNum {
+        display: block;
+        font-family: var(--rg-font-data, 'IBM Plex Mono', monospace);
+        font-size: inherit;
+        line-height: inherit;
+        font-weight: 700;
+        color: inherit;
+        font-variant-numeric: tabular-nums;
+        letter-spacing: -0.02em;
+      }
+
+      .pmSurveyKpiText {
+        display: block;
+        font-family: var(--rg-font-ui);
+        font-size: var(--rg-text-title);
+        line-height: var(--rg-leading-control);
+        font-weight: 600;
+        letter-spacing: 0;
+        color: inherit;
+      }
+    }
+
+    > small {
+      font-size: var(--rg-text-meta);
+      line-height: 1.4;
+      color: var(--rg-muted, #57534e);
+    }
+  }
+}
+
+.pmSurveyHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.pmSurveyTitleBlock {
+  min-width: 0;
+
+  h1 {
+    margin: 0;
+    font-family: var(--rg-font-ui);
+    color: var(--rg-ink, #292524);
+  }
+
+  p {
+    margin: 6px 0 0;
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--rg-muted, #57534e);
+    overflow-wrap: anywhere;
+  }
+}
+
+.pmSurveyProjectName {
+  font-weight: 600;
+  color: var(--rg-ink, #292524);
+}
+
+.pmSurveyNavRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 16px;
+  flex-wrap: wrap;
+  min-height: 44px;
+}
+
+.pmSurveyActionsRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 10px 12px;
+  margin-block-end: 16px;
+  padding-block-end: 14px;
+  border-bottom: 1px solid var(--rg-border, #e7dfd5);
+}
+
+.pmSurveyActionsRow > .pmSurveyCreate {
+  flex: 0 0 auto;
+}
+
+.pmSurveyActionsRow > .pmSurveyCreate:has(form),
+.pmSurveyActionsRow > .pmSurveyCreate:has(.pmSurveyCreateForm) {
+  flex: 1 1 100%;
+}
+
+.pmSurveyToolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.pmSurveyControls {
+  display: flex;
+  align-items: center;
+  gap: 10px 12px;
+  flex-wrap: wrap;
+  flex: 1 1 auto;
+  min-width: 0;
+
+  > * {
+    margin: 0;
+  }
+
+  > :first-child {
+    flex: 1 1 240px;
+    min-width: 0;
+    max-width: 420px;
+  }
+
+  input[type='search'],
+  input[type='text'] {
+    box-sizing: border-box;
+    min-height: 40px;
+    height: 40px;
+    min-width: 0;
+    width: 100%;
+    margin: 0;
+  }
+}
+
+.pmSurveySelect {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  margin: 0;
+  font-size: var(--rg-text-label);
+  line-height: var(--rg-leading-control);
+  color: var(--rg-muted, #57534e);
+
+  span {
+    white-space: nowrap;
+  }
+
+  select {
+    box-sizing: border-box;
+    min-height: 40px;
+    height: 40px;
+    margin: 0;
+    padding: 0 12px;
+    border-radius: 10px;
+    border: 1px solid var(--rg-border, #e7dfd5);
+    background: var(--rg-surface, #ffffff);
+    color: var(--rg-ink, #292524);
+    font-family: var(--rg-font-ui);
+    font-size: inherit;
+    line-height: inherit;
+  }
+}
+
+.pmSurveyResetBtn {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  height: 40px;
+  margin: 0;
+  white-space: nowrap;
+}
+
+.pmSurveyPanel {
+  background: var(--rg-surface, #ffffff);
+  border: 1px solid var(--rg-border, #e7dfd5);
+  border-radius: 14px;
+  padding: 18px 20px;
+  min-height: 220px;
+  min-width: 0;
+  box-shadow: 0 1px 2px rgba(28, 25, 23, 0.04), 0 6px 16px -6px rgba(28, 25, 23, 0.06);
+}
+
+.pmSurveyTableScroll {
+  width: 100%;
+  overflow-x: auto;
+
+  &:focus-visible {
+    outline: 2px solid var(--accent, #c2410c);
+    outline-offset: 2px;
+    border-radius: 8px;
+  }
+}
+
+.pmSurveyTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: var(--rg-font-ui);
+  font-size: var(--rg-text-table);
+  line-height: var(--rg-leading-table);
+  color: var(--rg-ink, #292524);
+
+  thead th {
+    text-align: left;
+    padding: 10px;
+    font-size: var(--rg-text-meta);
+    line-height: var(--rg-leading-table-head);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--rg-muted, #57534e);
+    border-bottom: 1px solid var(--rg-border, #e7dfd5);
+    white-space: nowrap;
+  }
+
+  tbody tr {
+    border-bottom: 1px solid var(--rg-border, #e7dfd5);
+    transition: background-color 140ms ease;
+
+    &:last-child {
+      border-bottom: none;
+    }
+
+    &.isClickable {
+      cursor: pointer;
+
+      &:hover {
+        background: #fff7ed;
+      }
+    }
+  }
+
+  tbody td {
+    padding: 10px;
+    vertical-align: middle;
+    min-height: 50px;
+  }
+}
+
+.pmSurveyPrimaryCell {
+  min-width: 140px;
+}
+
+.pmSurveyPrimaryTitle {
+  display: block;
+  font-weight: 600;
+  color: var(--rg-ink, #292524);
+  overflow-wrap: anywhere;
+}
+
+.pmSurveyWrapCell {
+  max-width: 260px;
+  overflow-wrap: anywhere;
+}
+
+.pmSurveyScopeText {
+  display: inline-block;
+  color: var(--rg-ink, #292524);
+  overflow-wrap: anywhere;
+}
+
+.pmSurveyMono {
+  font-family: var(--rg-font-data);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.pmSurveyMuted {
+  color: var(--rg-muted, #57534e);
+  font-size: 13px;
+}
+
+.pmSurveyCountChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #faf7f2;
+  border: 1px solid #e7dfd5;
+  color: #292524;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.pmSurveyColAction {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.pmSurveyOpenLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.pmSurveyPrimarySub {
+  margin-top: 4px;
+}
+
+.pmSurveyTable th,
+.pmSurveyTable td {
+  padding-inline: 10px;
+}
+
+.pmSurveyControls > :first-child {
+  flex: 1 1 300px;
+  max-width: 460px;
+}

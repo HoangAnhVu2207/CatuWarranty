@@ -3,11 +3,10 @@ import {useGSAP} from '@gsap/react';
 import {gsap} from 'gsap';
 import {
   Activity, Bell, BrainCircuit, CalendarDays, ChartNoAxesColumn, ChevronDown, ChevronRight, ClipboardCheck,
-  Film, FolderOpen, FolderPlus, Gauge, LayoutDashboard, Map, MessageSquare, PanelLeftClose, PanelLeftOpen, Plane, Plus,
+  Film, FolderOpen, Gauge, LayoutDashboard, MessageSquare, PanelLeftClose, PanelLeftOpen, Plane, Plus,
   Route, ShieldAlert, ShieldCheck, SlidersHorizontal, Users, WifiOff, Workflow, X,
 } from 'lucide-react';
 import {workspaceHref} from '../../core/navigation';
-import {usePreviewConfig} from '../../core/preview';
 import Tooltip from '@/components/arc/tooltip/tooltip';
 import {Button} from '@/components/ui/button';
 import {
@@ -15,7 +14,6 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import {cn} from '@/lib/utils';
@@ -30,8 +28,7 @@ const navigation = [
     ['cases', 'Tiếp nhận phản ánh', MessageSquare],
   ]},
   {title: 'Bản đồ & Hiện trường', icon: Route, items: [
-    ['geometry', 'Tuyến & Bản đồ 180°', Route],
-    ['coverage', 'Phạm vi tuyến', Map],
+    ['geometry', 'Tuyến & Phạm vi bảo hành', Route],
     ['surveys', 'Nhiệm vụ khảo sát', Plane],
     ['repairs', 'Hồ sơ sửa chữa', ClipboardCheck],
   ]},
@@ -54,7 +51,6 @@ const navigation = [
 ] as const;
 
 function QuickActionFab({project, compact, onSelect}: {project: string; compact: boolean; onSelect?: () => void}) {
-  const {capabilities} = usePreviewConfig();
   const trigger = (
     <Button
       variant="fab"
@@ -68,7 +64,7 @@ function QuickActionFab({project, compact, onSelect}: {project: string; compact:
       <span className="grid h-7 w-7 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground shadow-xs">
         <Plus className="h-4 w-4" aria-hidden="true" />
       </span>
-      {!compact && <span className="flex-1 text-left text-[13.5px] font-semibold">Thao tác nhanh</span>}
+      {!compact && <span className="flex-1 text-left text-[0.9375rem] leading-[1.35] font-semibold">Thao tác nhanh</span>}
       {!compact && <ChevronDown className="h-4 w-4 text-muted-foreground" aria-hidden="true" />}
     </Button>
   );
@@ -78,16 +74,7 @@ function QuickActionFab({project, compact, onSelect}: {project: string; compact:
       <DropdownMenu>
         <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
         <DropdownMenuContent align="start" side={compact ? 'right' : 'bottom'} className="w-60">
-          <DropdownMenuLabel>Điều hướng & Tạo nhanh</DropdownMenuLabel>
-          {capabilities.createProject && (
-            <>
-              <DropdownMenuItem onSelect={() => { location.hash = '#/projects/new'; onSelect?.(); }}>
-                <FolderPlus className="h-4 w-4 text-primary" />
-                <span>Tạo dự án mới</span>
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-            </>
-          )}
+          <DropdownMenuLabel>Điều hướng nhanh</DropdownMenuLabel>
           <DropdownMenuItem onSelect={() => { location.hash = workspaceHref(project, ''); onSelect?.(); }}>
             <CalendarDays className="h-4 w-4 text-primary" />
             <span>Mở Lịch giám sát</span>
@@ -159,12 +146,12 @@ function NavGroups({project, section, compact = false, onSelect, prefix}: {
             }}
           >
             <Icon size={18} aria-hidden="true" />
-            <span>{title}</span>
-            {open ? (
+            {!compact && <span>{title}</span>}
+            {!compact && (open ? (
               <ChevronDown className="supChevron" size={15} aria-hidden="true" />
             ) : (
               <ChevronRight className="supChevron" size={15} aria-hidden="true" />
-            )}
+            ))}
           </button>
         );
         return (
@@ -225,7 +212,7 @@ export function SupervisorNav({project, section, compact, toggleCompact}: {
         title={compact ? 'Mở thanh điều hướng' : 'Thu gọn thanh điều hướng'}
       >
         {compact ? <PanelLeftOpen size={19} aria-hidden="true" /> : <PanelLeftClose size={19} aria-hidden="true" />}
-        <span>Thu gọn thanh điều hướng</span>
+        <span>Thu gọn</span>
       </button>
     </aside>
   );

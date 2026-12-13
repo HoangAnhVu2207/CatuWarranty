@@ -1,0 +1,688 @@
+.pmCasesRoot {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 20px 24px 32px;
+  min-width: 0;
+}
+
+.pmCasesHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.pmCasesTitle {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #1c1917;
+}
+
+.pmCasesSubtitle {
+  margin: 4px 0 0;
+  font-size: 14px;
+  color: #57534e;
+}
+
+.pmCasesKpiGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.pmCasesKpiCard {
+  background: #ffffff;
+  border: 1px solid #e7dfd5;
+  border-radius: 12px;
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pmCasesKpiLabel {
+  font-size: 13px;
+  font-weight: 600;
+  color: #57534e;
+}
+
+.pmCasesKpiValue {
+  font-size: var(--rg-text-kpi);
+  font-weight: 700;
+  line-height: var(--rg-leading-kpi);
+  color: #1c1917;
+  font-variant-numeric: tabular-nums;
+}
+
+.pmCasesKpiHint {
+  font-size: 12px;
+  color: #78716c;
+}
+
+.pmCasesFilterBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.pmCasesStatusLinks {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pmCasesChip {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid #e7dfd5;
+  background: #ffffff;
+  color: #44403c;
+  font-size: 13px;
+  font-weight: 500;
+  text-decoration: none;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.pmCasesChip:hover {
+  border-color: #c2410c;
+  color: #c2410c;
+}
+
+.pmCasesChipActive {
+  background: #c2410c;
+  border-color: #c2410c;
+  color: #ffffff;
+}
+
+.pmCasesChipActive:hover {
+  color: #ffffff;
+}
+
+.pmCasesWorkspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.pmCasesWorkspaceSplit {
+  grid-template-columns: minmax(0, 1.55fr) minmax(360px, 0.95fr);
+}
+
+@media (max-width: 1360px) {
+  .pmCasesWorkspaceSplit {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.pmCasesTableCard,
+.pmCaseDetailCard {
+  background: #ffffff;
+  border: 1px solid #e7dfd5;
+  border-radius: 12px;
+  padding: 16px 20px;
+  min-width: 0;
+}
+
+.pmCasesPager {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.pmCasesLinkBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 8px;
+  border: 1px solid #d6cdc2;
+  background: #ffffff;
+  color: #1c1917;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.pmCasesLinkBtn:hover {
+  border-color: #c2410c;
+  color: #c2410c;
+}
+
+.pmCasesRowLink {
+  color: #c2410c;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.pmCasesRowLink:hover {
+  text-decoration: underline;
+}
+
+.pmCaseDetailHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #efe8df;
+  margin-bottom: 16px;
+}
+
+.pmCaseDetailTitle {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: #1c1917;
+}
+
+.pmCaseMetaGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.pmCaseMetaItem {
+  background: #faf7f2;
+  border: 1px solid #efe8df;
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+
+.pmCaseMetaLabel {
+  display: block;
+  font-size: 12px;
+  color: #78716c;
+  margin-bottom: 4px;
+}
+
+.pmCaseMetaValue {
+  font-size: 14px;
+  font-weight: 600;
+  color: #1c1917;
+}
+
+.pmCaseSectionTitle {
+  margin: 16px 0 10px;
+  font-size: 15px;
+  font-weight: 700;
+  color: #1c1917;
+}
+
+.pmReportCard {
+  border: 1px solid #e7dfd5;
+  border-radius: 10px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  background: #fffdfb;
+}
+
+.pmReportHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.pmReportDesc {
+  margin: 0 0 10px;
+  font-size: 14px;
+  color: #292524;
+  line-height: 1.45;
+}
+
+.pmEvidenceGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.pmEvidenceItem {
+  border: 1px solid #e7dfd5;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #ffffff;
+}
+
+.pmEvidenceImg {
+  display: block;
+  width: 100%;
+  height: 104px;
+  object-fit: cover;
+  background: #f5f0e8;
+}
+
+.pmEvidenceMeta {
+  padding: 6px 8px;
+  font-size: 12px;
+  color: #57534e;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pmMatchesBox {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid #e7dfd5;
+  background: #faf7f2;
+}
+
+.pmMatchesList {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pmMatchesItem {
+  background: #ffffff;
+  border: 1px solid #e7dfd5;
+  border-radius: 8px;
+  padding: 8px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.pmCasesErrorBanner {
+  padding: 14px 16px;
+  border-radius: 10px;
+  border: 1px solid #fecaca;
+  background: #fef2f2;
+  color: #991b1b;
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.pmCaseConclusionBox {
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid #d6e4d8;
+  background: #f4faf5;
+  color: #1c1917;
+  min-width: 0;
+}
+
+.pmCaseConclusionHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 13px;
+  margin-bottom: 4px;
+}
+
+.pmCaseConclusionReason {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #292524;
+  overflow-wrap: anywhere;
+}
+
+.pmCaseActionsBox {
+  margin: 0 0 16px;
+  padding: 14px;
+  border-radius: 10px;
+  border: 1px solid #e7dfd5;
+  background: #faf7f2;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.pmCaseActionsHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pmCaseActionsTitle {
+  margin: 0;
+}
+
+.pmCaseActionsHint {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: #57534e;
+  line-height: 1.4;
+}
+
+.pmCaseActionTabs {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pmCaseActionTab {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 12px;
+  border-radius: 8px;
+  border: 1px solid #d6cdc2;
+  background: #ffffff;
+  color: #292524;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.pmCaseActionTab:hover {
+  border-color: #c2410c;
+  color: #c2410c;
+}
+
+.pmCaseActionTabActive {
+  background: #c2410c;
+  border-color: #c2410c;
+  color: #ffffff;
+}
+
+.pmCaseActionTabActive:hover {
+  background: #9a3412;
+  border-color: #9a3412;
+  color: #ffffff;
+}
+
+.pmCaseActionForm {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 8px;
+  border: 1px solid #e7dfd5;
+  background: #ffffff;
+  min-width: 0;
+}
+
+.pmCaseActionNote {
+  margin: 0;
+  font-size: 13px;
+  color: #57534e;
+  line-height: 1.45;
+}
+
+.pmCaseField {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #292524;
+  min-width: 0;
+
+  select,
+  textarea,
+  input {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    padding: 8px 10px;
+    border-radius: 6px;
+    border: 1px solid #d6cdc2;
+    background: #ffffff;
+    color: #1c1917;
+    font: inherit;
+    font-weight: 400;
+  }
+
+  textarea {
+    resize: vertical;
+  }
+}
+
+.pmCaseCheckGroup {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid #e7dfd5;
+  background: #fffdfb;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+
+  legend {
+    padding: 0 4px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #57534e;
+  }
+}
+
+.pmCaseCheckList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.pmCaseCheckItem {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 13px;
+  color: #292524;
+  cursor: pointer;
+
+  input[type='checkbox'] {
+    width: 16px;
+    height: 16px;
+    accent-color: #c2410c;
+    flex-shrink: 0;
+  }
+}
+
+.pmCaseInlineAdd {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+
+  input {
+    box-sizing: border-box;
+    flex: 1 1 180px;
+    min-width: 0;
+    max-width: 100%;
+    padding: 7px 10px;
+    border-radius: 6px;
+    border: 1px solid #d6cdc2;
+    background: #ffffff;
+    color: #1c1917;
+    font-size: 13px;
+  }
+}
+
+.pmCaseFormButtons {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pmCasePrimaryBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 8px;
+  border: 1px solid #c2410c;
+  background: #c2410c;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.pmCasePrimaryBtn:hover:not(:disabled) {
+  background: #9a3412;
+  border-color: #9a3412;
+}
+
+.pmCasePrimaryBtn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.pmCaseFormAlert {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid #fecaca;
+  background: #fef2f2;
+  color: #991b1b;
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.pmCaseSuccessBanner {
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid #bbf7d0;
+  background: #f0fdf4;
+  color: #166534;
+  font-size: 13px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pmReportActions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+
+.pmMatchingLocationWrap {
+  margin-top: 6px;
+  min-width: 0;
+}
+
+.pmCasesRowBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 7px;
+  border: 1px solid #d6cdc2;
+  background: #ffffff;
+  color: #1c1917;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pmCasesRowBtn:hover {
+  border-color: #c2410c;
+  color: #c2410c;
+}
+
+.pmMatchingLocationPanel {
+  margin-top: 10px;
+  padding: 12px;
+  border-radius: 8px;
+  border: 1px solid #e7dfd5;
+  background: #faf7f2;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.pmMatchingStatusRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+
+  .pmCaseMetaLabel {
+    margin-bottom: 0;
+  }
+}
+
+.pmMatchingCurrentBox {
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid #e7dfd5;
+  background: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.pmMatchingCurrentHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12px;
+  color: #57534e;
+}
+
+.pmMatchingCurrentReason {
+  margin: 0;
+  font-size: 13px;
+  color: #292524;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.pmMatchingCurrentChips {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12px;
+  color: #57534e;
+}
+
+.pmMatchingChipItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}

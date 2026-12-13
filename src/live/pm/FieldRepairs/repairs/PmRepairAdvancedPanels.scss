@@ -1,0 +1,102 @@
+.pmAdvSection {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+.pmAdvHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px 16px;
+
+  h2, h3 {
+    margin: 0;
+  }
+
+  p {
+    margin: 4px 0 0;
+    color: var(--muted);
+  }
+}
+
+.pmAdvRuleList {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.pmAdvRuleRow {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
+  gap: 10px;
+  align-items: end;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--surface) 94%, var(--border));
+  min-width: 0;
+}
+
+.pmAdvActionGrid {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+.pmAdvSubCard {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--surface) 96%, var(--border));
+
+  h3 {
+    margin: 0;
+    font-size: 1rem;
+  }
+
+  p {
+    margin: 0;
+  }
+}
+
+.pmAdvCheckRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  min-width: 0;
+
+  input[type='checkbox'] {
+    width: auto;
+    flex: none;
+  }
+}
+
+.pmAdvChecklist {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.pmAdvEvidenceChecks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+}
+
+.pmAdvDangerNote {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, #b91c1c 35%, var(--border));
+  background: color-mix(in srgb, #b91c1c 6%, var(--surface));
+  color: #991b1b;
+  font-size: 0.9rem;
+}

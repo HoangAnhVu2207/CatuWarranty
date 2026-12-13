@@ -1,17 +1,28 @@
-import {useMemo, useRef, useState} from 'react';
-import {ArrowUpRight, Bell, CheckCheck, Video} from 'lucide-react';
-import {errorText, pages, request} from '../core/http';
+import {useEffect, useMemo, useRef, useState, useSyncExternalStore} from 'react';
+import {ArrowUpRight, Bell, Check, CheckCheck, Video} from 'lucide-react';
+import {errorText, request, writeJson} from '../core/http';
+import {
+  getNotificationReadBatchState,
+  isNotificationReadBatchInFlight,
+  loadNotifications,
+  markAllNotificationsRead,
+  notifyNotificationsChanged,
+  subscribeNotificationReadBatchState,
+  subscribeNotificationsChanged,
+  type NotificationsPageResult,
+} from './notifications.api';
 import {useResource} from '../core/resource';
 import {EmptyState, ResourceState} from '../shared/ResourceState/ResourceState';
 import {DeadlinePill, ShortId, StatusPill} from '../shared/RecordMeta/RecordMeta';
+import {SearchInput} from '../shared/SearchInput/SearchInput';
 import {duplicatedPrefixes, formatDateTime, roleLabel} from '../core/labels';
 import {DataTable, type Column} from '../shared/DataTable/DataTable';
 import {useCardEntrance} from '../core/motion';
 import {usePreviewConfig} from '../core/preview';
 import {workspaceHref} from '../core/navigation';
 import {repairItems, repairItemHref} from '../Repairs/repairs.api';
-import {clockPage, type Clock} from './clock.api';
-import {ClockActions} from './ClockActions';
+import {clockPage, isOverdueClock, overdueClocks, type Clock} from './clock.api';
+import {canEditClock, ClockActions} from './ClockActions';
 import './Inbox.scss';
 import '../shared/RecordMeta/Records.scss';
 
@@ -22,7 +33,19 @@ export type NotificationMetadata = {
   repairPackageId?:string|null; repairItemId?:string|null;
   weeklyDigestId?:string|null; digestId?:string|null;
 };
-type Notification = {id:string;message:string;read:boolean;occurredAt:string;version:string;metadata?:NotificationMetadata|null};
+type Notification = {
+  id:string;
+  notificationId?:string;
+  title?:string;
+  message:string;
+  read?:boolean;
+  readAt?:string|null;
+  occurredAt:string;
+  version:string;
+  metadata?:NotificationMetadata|null;
+};
+const notifId = (n: Notification) => n.notificationId || n.id;
+const notifIsRead = (n: Notification) => Boolean(n.read || n.readAt);
 type Scope = {
   classification:string; title?:string; sourceKind:string; sourceId:string;
   projectId?:string; taskProjectId?:string; taskId?:string; datasetId?:string; eventCode?:string;
@@ -45,6 +68,7 @@ const clockLabels: Record<string,string> = {
   SupervisorEscalation:'Giám sát viên tiếp nhận quá hạn', DangerAcknowledgment:'Tiếp nhận cảnh báo an toàn',
   FirstSafetyCheck:'Kiểm tra an toàn lần đầu',
 };
+export const clockKindLabel = (kind?: string) => clockLabels[kind ?? ''] || 'Nghĩa vụ dự án';
 const guid = (value?:string|null): value is string => Boolean(value && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(value));
 
 export function Inbox({project,id}: {project:string;id?:string}) {
@@ -55,77 +79,167 @@ export function Inbox({project,id}: {project:string;id?:string}) {
 function NotificationList({project}: {project:string}) {
   const {capabilities} = usePreviewConfig();
   const [revision, setRevision] = useState(0);
-  const [busyAll, setBusyAll] = useState(false);
+  const [busyId, setBusyId] = useState('');
   const [notice, setNotice] = useState('');
-  const state = useResource('notifications/' + revision, signal => pages<Notification>('/notifications', signal));
-  const [unreadOnly,setUnreadOnly] = useState(false);
-  const unread = state.data?.filter(row => !row.read) ?? [];
-  const rows = unreadOnly ? unread : state.data;
+  const [search, setSearch] = useState('');
+  const [retained, setRetained] = useState<NotificationsPageResult<Notification>>();
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const markAllBtnRef = useRef<HTMLButtonElement>(null);
+  const pendingFocusRestore = useRef(false);
+  const batchState = useSyncExternalStore(subscribeNotificationReadBatchState, getNotificationReadBatchState);
+  const busyAll = batchState.inFlight;
+  const state = useResource('notifications/' + revision, signal => loadNotifications<Notification>(signal));
+  useEffect(() => {
+    if (state.data) setRetained(state.data);
+  }, [state.data]);
+  useEffect(() => subscribeNotificationsChanged(() => setRevision(v => v + 1)), []);
+  const data = state.data ?? retained;
+  const staleSnapshot = Boolean(retained && state.data === undefined);
+  const [filter, setFilter] = useState<'all' | 'unread' | 'read'>('all');
+  const allItems = data?.items ?? [];
+  const asOf = data?.asOf;
+  const asOfValid = data?.asOfValid ?? false;
+  const unread = allItems.filter(row => !notifIsRead(row));
+  const readItems = allItems.filter(row => notifIsRead(row));
+  const q = search.trim().toLowerCase();
+  const rows = data
+    ? (filter === 'unread' ? unread : filter === 'read' ? readItems : allItems).filter(row =>
+        !q || `${row.title ?? ''} ${row.message} ${notifId(row)}`.toLowerCase().includes(q),
+      )
+    : undefined;
   const scope = useRef<HTMLElement>(null);
-  useCardEntrance(scope,rows);
+  const entranceKey = rows ? `${filter}:${q}:${rows.map(notifId).join(',')}` : '';
+  useCardEntrance(scope, entranceKey);
 
-  async function markAllRead() {
-    if (!unread.length || busyAll) return;
-    setBusyAll(true);
+  useEffect(() => {
+    if (unread.length === 0 && pendingFocusRestore.current) {
+      pendingFocusRestore.current = false;
+      headingRef.current?.focus({preventScroll: true});
+    }
+  }, [unread.length]);
+
+  async function markOne(row: Notification) {
+    const id = notifId(row);
+    if (!id || busyId || busyAll || staleSnapshot || isNotificationReadBatchInFlight()) return;
+    setBusyId(id);
     setNotice('');
     try {
-      const {requestToken} = await request<{requestToken:string}>('/auth/web/csrf');
-      await request('/notifications/read-batch', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-CSRF-TOKEN': requestToken,
-          'Idempotency-Key': crypto.randomUUID(),
-        },
-        body: JSON.stringify({notificationIds: unread.map(item => item.id)}),
-      });
-      setRevision(v => v + 1);
-      setNotice('Đã đánh dấu tất cả thông báo là đã đọc.');
+      await writeJson('/notifications/' + encodeURIComponent(id) + '/read', 'POST', '{}', crypto.randomUUID(), row.version);
+      notifyNotificationsChanged();
+      setNotice('Đã đánh dấu thông báo là đã đọc.');
     } catch (error) {
       setNotice(errorText(error));
     } finally {
-      setBusyAll(false);
+      setBusyId('');
     }
   }
 
+  async function markAllRead() {
+    if (!unread.length || !asOfValid || !asOf || busyAll || staleSnapshot || isNotificationReadBatchInFlight()) return;
+    pendingFocusRestore.current = document.activeElement === markAllBtnRef.current;
+    setNotice('');
+    try {
+      const result = await markAllNotificationsRead({
+        through: asOf,
+        limit: 100,
+      });
+      if (result.aborted) {
+        pendingFocusRestore.current = false;
+        return;
+      }
+      if (document.activeElement !== markAllBtnRef.current) {
+        pendingFocusRestore.current = false;
+      }
+      setNotice(result.updated > 0
+        ? `Đã đánh dấu ${result.updated} thông báo là đã đọc.`
+        : 'Đã đánh dấu tất cả thông báo là đã đọc.');
+    } catch (error) {
+      pendingFocusRestore.current = false;
+      setNotice(errorText(error));
+    }
+  }
+
+  const busyLabel = batchState.updated > 0 ? `Đang xử lý… (${batchState.updated})` : 'Đang xử lý…';
   return <section className="stack supInbox" ref={scope}>
     <header className="supFeatureTitle">
       <div>
-        <h1>Thông báo</h1>
-        {state.data && <p>{unread.length} thông báo chưa đọc · Tổng {state.data.length} thông báo</p>}
+        <h1 ref={headingRef} tabIndex={-1}>Thông báo</h1>
+        {data && <p>{unread.length} chưa đọc · {readItems.length} đã đọc · Tổng {allItems.length} thông báo</p>}
       </div>
-      {capabilities.markNotificationRead && unread.length > 0 && <button type="button" className="secondary"
-        disabled={busyAll} onClick={() => void markAllRead()}>
-        <CheckCheck size={16} aria-hidden="true"/>{busyAll ? 'Đang xử lý…' : 'Đánh dấu tất cả đã đọc'}
+      {capabilities.markNotificationRead && unread.length > 0 && <button ref={markAllBtnRef} type="button" className="secondary"
+        data-testid="inbox-mark-all-read"
+        aria-disabled={busyAll || staleSnapshot || !asOfValid}
+        title={!asOfValid ? 'Thiếu mốc thời gian từ máy chủ, hãy tải lại danh sách' : undefined}
+        onBlur={() => { if (busyAll || staleSnapshot) pendingFocusRestore.current = false; }}
+        onClick={() => void markAllRead()}>
+        <CheckCheck size={16} aria-hidden="true"/>{busyAll ? busyLabel : 'Đánh dấu tất cả đã đọc'}
       </button>}
     </header>
+    {data && unread.length > 0 && !asOfValid && (
+      <p className="inboxNotice" role="alert">
+        Chưa nhận được mốc thời gian hợp lệ từ máy chủ để đánh dấu hàng loạt.{' '}
+        <button type="button" className="secondary" onClick={() => setRevision(v => v + 1)}>Thử lại</button>
+      </p>
+    )}
     {notice && <p className="inboxNotice" role="status">{notice}</p>}
-    {Boolean(state.data?.length) && <div className="inboxFilters" aria-label="Lọc thông báo">
-      <button type="button" className="secondary" aria-pressed={!unreadOnly} onClick={()=>setUnreadOnly(false)}>
-        Tất cả ({state.data?.length})
-      </button>
-      <button type="button" className="secondary" aria-pressed={unreadOnly} onClick={()=>setUnreadOnly(true)}>
-        Chưa đọc ({unread.length})
-      </button>
+    {Boolean(allItems.length) && <div className="inboxToolbar">
+      <div className="inboxFilters" role="group" aria-label="Lọc thông báo">
+        <button type="button" className="secondary" aria-pressed={filter === 'all'} onClick={()=>setFilter('all')}>
+          Tất cả ({allItems.length})
+        </button>
+        <button type="button" className="secondary" aria-pressed={filter === 'unread'} onClick={()=>setFilter('unread')}>
+          Chưa đọc ({unread.length})
+        </button>
+        <button type="button" className="secondary" aria-pressed={filter === 'read'} onClick={()=>setFilter('read')}>
+          Đã đọc ({readItems.length})
+        </button>
+      </div>
+      <SearchInput
+        value={search}
+        onChange={setSearch}
+        placeholder="Tìm nội dung hoặc mã thông báo…"
+        ariaLabel="Tìm thông báo"
+      />
     </div>}
-    <ResourceState state={state} loading="Đang tải thông báo…"/>
-    {rows?.length===0 && (unreadOnly
-      ? <EmptyState title="Bạn đã đọc tất cả thông báo."><button type="button" className="secondary" onClick={()=>setUnreadOnly(false)}>Xem tất cả</button></EmptyState>
-      : <EmptyState title="Bạn chưa có thông báo."/> )}
+    {!data && <ResourceState state={state} loading="Đang tải thông báo…"/>}
+    {data && state.error && (
+      <p className="inboxNotice" role="alert">
+        {state.error}{' '}
+        <button type="button" className="secondary" onClick={() => setRevision(v => v + 1)}>Thử lại</button>
+      </p>
+    )}
+    {rows?.length===0 && (filter === 'unread'
+      ? <EmptyState title="Bạn đã đọc tất cả thông báo."><button type="button" className="secondary" onClick={()=>setFilter('all')}>Xem tất cả</button></EmptyState>
+      : filter === 'read'
+        ? <EmptyState title="Chưa có thông báo đã đọc."><button type="button" className="secondary" onClick={()=>setFilter('all')}>Xem tất cả</button></EmptyState>
+        : q
+          ? <EmptyState title="Không tìm thấy thông báo khớp từ khóa."><button type="button" className="secondary" onClick={()=>setSearch('')}>Xóa tìm kiếm</button></EmptyState>
+          : <EmptyState title="Bạn chưa có thông báo."/>)}
     <div className="inboxList">
-      {rows?.map(row=><article key={row.id} className={'recordCard inboxCard'+(row.read?'':' inboxUnread')} data-card-enter>
-        <span className="inboxIconWrap"><Bell size={17} aria-hidden="true"/></span>
-        <div className="inboxBody">
-          <header>
-            <h2>{row.message}</h2>
-            <StatusPill tone={row.read?'neutral':'wait'}>{row.read?'Đã đọc':'Chưa đọc'}</StatusPill>
-          </header>
-          <div className="inboxFoot">
-            <span className="recordFacts">{formatDateTime(row.occurredAt)}</span>
-            <a className="recordLink" href={'#/'+project+'/notifications/'+row.id}>Mở thông báo <ArrowUpRight size={15} aria-hidden="true"/></a>
+      {rows?.map(row => {
+        const id = notifId(row);
+        const read = notifIsRead(row);
+        return <article key={id} data-read={read ? 'true' : 'false'} className={'recordCard inboxCard'+(read?'':' inboxUnread')} data-card-enter>
+          <span className="inboxIconWrap"><Bell size={17} aria-hidden="true"/></span>
+          <div className="inboxBody">
+            <header>
+              <h2>{row.title && row.title !== row.message ? `${row.title} — ${row.message}` : row.message}</h2>
+              <StatusPill key={read ? 'read' : 'unread'} tone={read?'neutral':'wait'}>{read?'Đã đọc':'Chưa đọc'}</StatusPill>
+            </header>
+            <div className="inboxFoot">
+              <span className="recordFacts">{formatDateTime(row.occurredAt)}</span>
+              <div className="inboxRowActions">
+                {!read && capabilities.markNotificationRead && (
+                  <button type="button" className="secondary" disabled={busyId === id || busyAll || staleSnapshot} onClick={() => void markOne(row)}>
+                    <Check size={14} aria-hidden="true"/>Đánh dấu đã đọc
+                  </button>
+                )}
+                <a className="recordLink" href={workspaceHref(project, 'notifications/' + id)}>Mở thông báo <ArrowUpRight size={15} aria-hidden="true"/></a>
+              </div>
+            </div>
           </div>
-        </div>
-      </article>)}
+        </article>;
+      })}
     </div>
   </section>;
 }
@@ -169,9 +283,12 @@ function NotificationDetails({id}: {id:string}) {
     if (!source || !guid(sourceProject)) return;
     if (guid(source.datasetId)) return {href:workspaceHref(sourceProject,'dataset/'+source.datasetId),label:'Xem video & phân tích AI',icon:Video};
     const task = source.taskId ?? source.sourceId;
-    if (guid(task) && source.sourceKind==='SurveyTask') return {href:workspaceHref(sourceProject,'survey/'+task),label:'Mở nhiệm vụ khảo sát'};
+    if (guid(task) && source.sourceKind==='SurveyTask') return {href:workspaceHref(sourceProject,'surveys/'+task),label:'Mở nhiệm vụ khảo sát'};
     if (guid(task) && ['FieldTask','FieldInspectionTask'].includes(source.sourceKind)) return {href:workspaceHref(sourceProject,'field/'+task),label:'Mở nhiệm vụ hiện trường'};
     if (repair.data) return {href:repairItemHref(sourceProject,repair.data.pack,repair.data.item.id),label:'Mở hạng mục sửa chữa'};
+    if (guid(source.sourceId) && ['Case','IncidentCase'].includes(source.sourceKind)) return {href:workspaceHref(sourceProject,'cases/'+source.sourceId),label:'Mở hồ sơ phản ánh'};
+    if (['RoadGeometry','RoadGeometryDraft'].includes(source.sourceKind)) return {href:workspaceHref(sourceProject,'geometry'),label:'Mở hồ sơ tuyến'};
+    if (['Clock','Obligation'].includes(source.sourceKind)) return {href:workspaceHref(sourceProject,'urgent'),label:'Mở xử lý cấp bách'};
   })();
 
   async function markRead() {
@@ -186,6 +303,7 @@ function NotificationDetails({id}: {id:string}) {
         'If-Match':'"'+data.version.replaceAll('"','')+'"',
       }});
       setRevision(value=>value+1);
+      window.dispatchEvent(new CustomEvent('rg-notifications-changed'));
     } catch (error) {
       setStatus(errorText(error));
     } finally {
@@ -193,20 +311,21 @@ function NotificationDetails({id}: {id:string}) {
     }
   }
 
+  const readState = data ? notifIsRead(data) : false;
   return <section className="stack supInbox">
-    <header className="supFeatureTitle"><h1>{source?.title||'Chi tiết thông báo'}</h1></header>
+    <header className="supFeatureTitle"><h1>{source?.title||data?.title||'Chi tiết thông báo'}</h1></header>
     <ResourceState state={detail} loading="Đang tải nội dung thông báo…"/>
-    {data && <article className="panel stack inboxDetail">
+    {data && <article className="panel stack inboxDetail" data-read={readState ? 'true' : 'false'}>
       <div className="recordFacts">
-        <StatusPill tone={data.read?'neutral':'wait'}>{data.read?'Đã đọc':'Chưa đọc'}</StatusPill>
-        <span>{formatDateTime(data.occurredAt)}</span><ShortId value={data.id} label="mã thông báo"/>
+        <StatusPill key={readState ? 'read' : 'unread'} tone={readState?'neutral':'wait'}>{readState?'Đã đọc':'Chưa đọc'}</StatusPill>
+        <span>{formatDateTime(data.occurredAt)}</span><ShortId value={notifId(data)} label="mã thông báo"/>
       </div>
       <p>{data.message}</p>
       {data.metadata?.taskCode && data.metadata.taskCode.length<=48 && <p className="recordFacts">Mã nhiệm vụ {data.metadata.taskCode}</p>}
       <div className="recordActions">
         {destination && <a className="recordLink" href={destination.href}>{destination.icon && <destination.icon size={16} aria-hidden="true"/>}
           {destination.label} <ArrowUpRight size={16} aria-hidden="true"/></a>}
-        {!data.read && capabilities.markNotificationRead && <button className="secondary" disabled={saving} onClick={()=>void markRead()}>{saving?'Đang lưu…':'Đánh dấu đã đọc'}</button>}
+        {!readState && capabilities.markNotificationRead && <button className="secondary" disabled={saving} onClick={()=>void markRead()}>{saving?'Đang lưu…':'Đánh dấu đã đọc'}</button>}
       </div>
       {status && <p role="alert">{status}</p>}
     </article>}
@@ -255,44 +374,62 @@ function NotificationDetails({id}: {id:string}) {
 const clockStateKey = (clock: Clock) => clock.completedAt ? 'done' : clock.overdue ? 'overdue' : 'active';
 const clockStateOrder = (clock: Clock) => clock.completedAt ? 2 : clock.overdue ? 0 : 1;
 
-export function Duties({project}: {project:string}) {
+export function useDutyList(project: string, refresh = 0, overdueOnly = false) {
   const [cursor,setCursor] = useState<object>();
-  const [verified,setVerified] = useState<Record<string,Clock>>({});
+  const [verified,setVerified] = useState<{refresh: number; rows: Record<string, Clock>}>();
   const [notice,setNotice] = useState('');
-  const state = useResource(project+JSON.stringify(cursor),signal=>clockPage(project,signal,cursor));
+  const state = useResource(`${project}/${refresh}/${JSON.stringify(cursor)}`, signal => overdueOnly
+    ? overdueClocks(project, signal) : clockPage(project, signal, cursor));
   const clocks = useMemo(() => {
-    const raw = state.data?.items.map(clock => verified[clock.id] ?? clock) ?? [];
-    return [...raw].sort((a, b) => {
+    const changed = verified?.refresh === refresh ? verified.rows : undefined;
+    const raw = state.data?.items.map(clock => changed?.[clock.id] ?? clock) ?? [];
+    return (overdueOnly ? raw.filter(isOverdueClock) : raw).sort((a, b) => {
       const ord = clockStateOrder(a) - clockStateOrder(b);
       if (ord !== 0) return ord;
       return (Date.parse(a.currentDueAt) || 0) - (Date.parse(b.currentDueAt) || 0);
     });
-  }, [state.data, verified]);
-
-  const dupIds = useMemo(() => duplicatedPrefixes(clocks.map(c => c.id)), [clocks]);
-  const counts = useMemo(() => ({
-    overdue: clocks.filter(c => !c.completedAt && c.overdue).length,
-    active: clocks.filter(c => !c.completedAt && !c.overdue).length,
-    done: clocks.filter(c => !!c.completedAt).length,
-  }), [clocks]);
+  }, [state.data, verified, refresh, overdueOnly]);
 
   function goToPage(next?:object) {
-    setVerified({});
+    setVerified(undefined);
     setNotice('');
     setCursor(next);
   }
+
+  function saveClock(updated: Clock, message: string) {
+    setVerified(previous => ({refresh, rows: {...(previous?.refresh === refresh ? previous.rows : {}), [updated.id]: updated}}));
+    setNotice(message);
+  }
+
+  return {state, clocks, cursor, notice, overdueOnly, goToPage, saveClock};
+}
+
+export function Duties({project}: {project: string}) {
+  const model = useDutyList(project);
+  return <DutyList model={model}/>;
+}
+
+export function DutyList({model}: {model: ReturnType<typeof useDutyList>}) {
+  const {capabilities} = usePreviewConfig();
+  const {state, clocks, cursor, notice, overdueOnly, goToPage, saveClock} = model;
+  const dupIds = useMemo(() => duplicatedPrefixes(clocks.map(c => c.id)), [clocks]);
+  const counts = useMemo(() => ({
+    overdue: clocks.filter(isOverdueClock).length,
+    active: clocks.filter(c => !c.completedAt && !c.overdue).length,
+    done: clocks.filter(c => !!c.completedAt).length,
+  }), [clocks]);
 
   const columns: Column<Clock>[] = [
     {
       key: 'kind',
       header: 'Nghĩa vụ',
       mobilePrimary: true,
-      sortValue: c => clockLabels[c.kind] || c.kind,
+      sortValue: c => clockKindLabel(c.kind),
       render: clock => {
         const hasHistory = clock.extensions.length > 0 || (clock.appointments?.length ?? 0) > 0
           || Boolean(clock.acknowledgedAt) || (clock.originalDueAt && clock.originalDueAt !== clock.currentDueAt);
         return <div className="dutyKindCell">
-          <strong>{clockLabels[clock.kind] || 'Nghĩa vụ dự án'}</strong>
+          <strong>{clockKindLabel(clock.kind)}</strong>
           {clock.appointedRole && <span className="dutyRoleMeta">Vai trò: {roleLabel(clock.appointedRole)}</span>}
           {hasHistory && <details className="dutyDetails">
             <summary>Thông tin thời hạn</summary>
@@ -335,18 +472,16 @@ export function Duties({project}: {project:string}) {
       key: 'actions',
       header: 'Thao tác',
       width: '210px',
-      render: clock => <ClockActions key={clock.version} clock={clock} saved={(updated,message)=>{
-        setVerified(previous=>({...previous,[updated.id]:updated}));
-        setNotice(message);
-      }} reload={()=>{goToPage();state.retry();}}/>,
+      render: clock => <ClockActions key={clock.version} clock={clock} saved={saveClock} reload={()=>{goToPage();state.retry();}}/>,
     },
   ];
+  if (overdueOnly && !clocks.some(clock => canEditClock(clock, capabilities.manageLifecycle))) columns.pop();
 
   return <section className="stack supInbox">
     <header className="supFeatureTitle">
       <div>
-        <h1>Nghĩa vụ và thời hạn</h1>
-        {state.data && <p>
+        {overdueOnly ? <h2>Nghĩa vụ quá hạn</h2> : <h1>Nghĩa vụ và thời hạn</h1>}
+        {!overdueOnly && state.data && <p>
           {clocks.length} nghĩa vụ
           {counts.overdue > 0 && <> · <strong className="dutyOverdueText">{counts.overdue} quá hạn</strong></>}
           {counts.active > 0 && <> · {counts.active} đang theo dõi</>}
@@ -356,16 +491,16 @@ export function Duties({project}: {project:string}) {
     </header>
     {notice && <p className="inboxNotice" role="status">{notice}</p>}
     <ResourceState state={state} loading="Đang tải nghĩa vụ…"/>
-    {state.data?.items.length===0 && <EmptyState title="Chưa có thời hạn trong phạm vi của bạn."/>}
+    {state.data && !clocks.length && <EmptyState title={overdueOnly ? 'Không có nghĩa vụ quá hạn.' : 'Chưa có thời hạn trong phạm vi của bạn.'}/>}
     {state.statusCode===409 && cursor && <button type="button" className="secondary" onClick={()=>goToPage()}>Tải lại từ trang đầu</button>}
     {clocks.length > 0 && <DataTable
       rows={clocks}
       rowKey={c => c.id}
       columns={columns}
       searchPlaceholder="Tìm theo tên nghĩa vụ, vai trò, mã…"
-      searchText={c => `${clockLabels[c.kind] ?? c.kind} ${c.appointedRole ? roleLabel(c.appointedRole) : ''} ${c.id}`}
+      searchText={c => `${clockKindLabel(c.kind)} ${c.appointedRole ? roleLabel(c.appointedRole) : ''} ${c.id}`}
       filterLabel="Trạng thái"
-      filterOptions={[
+      filterOptions={overdueOnly ? undefined : [
         {value: 'overdue', label: 'Quá hạn', count: counts.overdue},
         {value: 'active', label: 'Đang theo dõi', count: counts.active},
         {value: 'done', label: 'Đã hoàn tất', count: counts.done},

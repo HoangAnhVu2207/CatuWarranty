@@ -1,6 +1,8 @@
 import {request} from '../core/http';
 import {formatDate, statusLabel} from '../core/labels';
 import {projectRoot, type Project} from '../core/schedule';
+import {translateAction} from '../ActivityLog/activityLabels';
+import {type Page, type ReportEvent} from '../Operations/reporting.api';
 
 export type WarrantyOverview = {
   startDate?: string | null;
@@ -40,8 +42,9 @@ export function getOverviewLength(ov?: ProjectOverview): number {
 }
 
 export function getOverviewOpenDefects(ov?: ProjectOverview): number | null {
-  if (typeof ov?.openDefects?.value === 'number') return ov.openDefects.value;
-  if (typeof ov?.openDefectCount === 'number') return ov.openDefectCount;
+  if (ov?.openDefects?.availability && ov.openDefects.availability !== 'AVAILABLE') return null;
+  const count = ov?.openDefects?.value ?? ov?.openDefectCount;
+  if (typeof count === 'number' && Number.isFinite(count) && count >= 0) return count;
   return null;
 }
 
@@ -49,7 +52,7 @@ export function getOverviewWarranty(ov?: ProjectOverview): {
   active: boolean;
   expiring: boolean;
   label: string;
-} {
+} | null {
   const list = ov?.warranties;
   if (list && list.length > 0) {
     const active = list.find(w => w.status?.toUpperCase() === 'ACTIVE') ?? list[0];
@@ -59,7 +62,7 @@ export function getOverviewWarranty(ov?: ProjectOverview): {
     const endMs = active.endDate ? Date.parse(active.endDate) : NaN;
     const now = Date.now();
     const isActive = active.status ? active.status.toUpperCase() === 'ACTIVE' : (!Number.isFinite(endMs) || endMs >= now);
-    const expiring = Number.isFinite(endMs) && endMs >= now && endMs - now <= 30 * 86400_000;
+    const expiring = isActive && Number.isFinite(endMs) && endMs >= now && endMs - now <= 30 * 86400_000;
     return {active: isActive, expiring, label: range};
   }
   if ((ov?.activeWarrantyCount ?? 0) > 0 || ov?.warrantyStatus === 'ACTIVE') {
@@ -68,7 +71,10 @@ export function getOverviewWarranty(ov?: ProjectOverview): {
   if (ov?.warrantyStatus) {
     return {active: false, expiring: false, label: statusLabel(ov.warrantyStatus)};
   }
-  return {active: false, expiring: false, label: 'Chưa ghi bảo hành'};
+  if (Array.isArray(list) || ov?.activeWarrantyCount === 0) {
+    return {active: false, expiring: false, label: 'Chưa ghi bảo hành'};
+  }
+  return null;
 }
 
 function normalizeOverviewList(raw: unknown): ProjectOverview[] {
@@ -103,9 +109,10 @@ function formatEventTitle(ev: {summary?: string; description?: string; title?: s
   return 'Cập nhật hồ sơ dự án';
 }
 
-export async function loadDashboardData(projects: Project[], signal: AbortSignal) {
+export async function loadDashboardOverviews(projects: Project[], signal: AbortSignal) {
   const overviews = new Map<string, ProjectOverview>();
   const ids = projects.map(p => p.projectId).filter(Boolean);
+  let failed = false;
   for (let i = 0; i < ids.length; i += 20) {
     const chunk = ids.slice(i, i + 20);
     try {
@@ -116,41 +123,50 @@ export async function loadDashboardData(projects: Project[], signal: AbortSignal
         if (item?.projectId) overviews.set(item.projectId, item);
       }
     } catch {
-      // Bỏ qua lỗi cục bộ để danh sách dự án vẫn hiển thị
+      if (signal.aborted) break;
+      failed = true;
     }
   }
+  return {overviews, failed};
+}
 
-  const timelineResults = await Promise.allSettled(
-    projects.slice(0, 6).map(async p => {
-      const raw = await request<{
-        items?: Array<{
-          id?: string;
-          eventId?: string;
-          eventType?: string;
-          kind?: string;
-          title?: string;
-          summary?: string;
-          description?: string;
-          occurredAt?: string;
-          createdAt?: string;
-        }>;
-      }>(projectRoot(p.projectId) + '/reports/timeline?limit=4', {signal});
-      return (raw?.items ?? []).map((ev, idx) => ({
-        id: ev.id ?? ev.eventId ?? `${p.projectId}-${idx}`,
-        projectId: p.projectId,
-        projectName: p.name,
-        title: formatEventTitle(ev),
-        occurredAt: ev.occurredAt ?? ev.createdAt ?? '',
-        eventType: ev.eventType ?? ev.kind,
-      }));
-    }),
-  );
-
+export async function loadDashboardEvents(projects: Project[], signal: AbortSignal) {
+  const recentLimit = 12;
+  const end = Date.now();
+  const from = new Date(end - 30 * 86400_000).toISOString();
+  const to = new Date(end).toISOString();
   const events: DashboardEvent[] = [];
-  for (const res of timelineResults) {
-    if (res.status === 'fulfilled') events.push(...res.value);
+  let incomplete = false;
+  for (let index = 0; index < projects.length && !signal.aborted; index += 6) {
+    const batch = await Promise.allSettled(projects.slice(index, index + 6).map(async project => {
+      const params = new URLSearchParams({aggregateType: 'Project', aggregateId: project.projectId, pageSize: '100', from, to});
+      const seen = new Set<string>();
+      let items: ReportEvent[] = [];
+      let cursor: string | null | undefined;
+      do {
+        if (cursor) params.set('cursor', cursor);
+        const page = await request<Page<ReportEvent>>(projectRoot(project.projectId) + '/reports/timeline?' + params, {signal});
+        // The API returns events in ascending time order, including across pages.
+        items = [...items, ...page.items].slice(-recentLimit);
+        cursor = page.nextCursor;
+        if (cursor) {
+          if (seen.has(cursor)) throw Error('Không thể tải đầy đủ hoạt động gần đây.');
+          seen.add(cursor);
+        }
+      } while (cursor);
+      return items.map((item, idx) => ({
+        id: `${project.projectId}-${item.eventId ?? idx}`,
+        projectId: project.projectId,
+        projectName: project.name,
+        title: item.action ? translateAction(item.action, item.source?.type) : formatEventTitle(item),
+        occurredAt: item.occurredAt,
+      }));
+    }));
+    for (const result of batch) {
+      if (result.status === 'fulfilled') events.push(...result.value);
+      else incomplete = true;
+    }
   }
   events.sort((a, b) => (Date.parse(b.occurredAt) || 0) - (Date.parse(a.occurredAt) || 0));
-
-  return {overviews, events: events.slice(0, 12)};
+  return {events: events.slice(0, recentLimit), incomplete};
 }

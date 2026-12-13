@@ -1,0 +1,62 @@
+.pmGrantCard {
+  > h2 { margin: 0; }
+  > h2 button { font-size: 1rem; }
+}
+
+.pmGrantPanel {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding-top: 16px;
+  overflow-wrap: anywhere;
+
+  .rgTableScroll { overflow-x: auto; }
+}
+
+.pmGrantStatus { display: inline-block; scroll-margin-block: 16px; }
+
+.pmGrantNumber { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.pmGrantForm {
+  min-width: 0;
+
+  fieldset {
+    display: grid;
+    gap: 12px;
+    min-width: 0;
+    padding: 16px;
+    margin: 0;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+
+  legend { padding: 0 6px; font-size: 1rem; font-weight: 650; }
+  p { margin: 0; }
+
+  label {
+    display: grid;
+    gap: 6px;
+    min-width: 0;
+    font-weight: 550;
+  }
+
+  input, select, textarea {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 10px;
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+  }
+}
+
+.pmGrantInputs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr));
+  gap: 12px;
+}
+
+.pmGrantActions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }

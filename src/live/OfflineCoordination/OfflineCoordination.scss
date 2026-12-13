@@ -28,8 +28,8 @@
   }
 }
 
-.offlineKpiCard span { font-size: 0.82rem; font-weight: 600; color: var(--muted); }
-.offlineKpiCard strong { font-size: 1.5rem; font-weight: 760; font-variant-numeric: tabular-nums; color: var(--ink); }
+.offlineKpiCard span { font-size: var(--rg-text-label); line-height: var(--rg-leading-control); font-weight: 600; color: var(--muted); }
+.offlineKpiCard strong { font-size: var(--rg-text-kpi); line-height: var(--rg-leading-kpi); font-weight: 760; font-variant-numeric: tabular-nums; color: var(--ink); }
 
 .offlineNotice {
   margin: 0;
@@ -125,7 +125,8 @@
 }
 
 .offlineTable th {
-  font-size: 0.76rem;
+  font-size: var(--rg-text-meta);
+  line-height: var(--rg-leading-table-head);
   font-weight: 720;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -150,4 +151,64 @@
 @media (max-width: 860px) {
   .offlineKpiRow,
   .offlineGrantForm { grid-template-columns: 1fr; }
+}
+
+.offlineStepper {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (max-width: 900px) {
+  .offlineStepper {
+    grid-template-columns: 1fr;
+  }
+}
+
+.offlineStepCard {
+  width: 100%;
+  text-align: left;
+  display: grid;
+  gap: 6px;
+  padding: 13px 15px;
+  border-radius: 13px;
+  border: 1px solid var(--line);
+  background: var(--surface, #fff);
+  color: var(--ink);
+  cursor: pointer;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.offlineStepCard.isActive {
+  border-color: color-mix(in srgb, var(--orange) 52%, var(--line));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--orange) 14%, transparent);
+}
+
+.offlineStepTop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.offlineStepIndex {
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--accent-strong, var(--accent));
+}
+
+.offlineStepCard strong {
+  font-size: 15px;
+}
+
+.offlineStepCard small {
+  font-size: 12.5px;
+  color: var(--muted);
+  line-height: 1.4;
 }

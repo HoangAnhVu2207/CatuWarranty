@@ -59,16 +59,22 @@
   border-radius: 9px;
   color: var(--muted);
   text-decoration: none;
-  font-size: 13.5px;
-  font-weight: 550;
+  font-size: var(--rg-text-label, 0.875rem);
+  font-weight: 500;
+  line-height: var(--rg-leading-control, 1.35);
   transition: background-color 140ms ease, color 140ms ease, box-shadow 140ms ease;
 }
 .supNavGroupButton {
-  font-weight: 660;
+  gap: 6px;
+  padding-inline: 8px;
+  font-weight: 600;
   color: var(--ink);
-  white-space: nowrap;
+  white-space: normal;
 }
-.supNavGroupButton[data-active='true'] { color: var(--accent); }
+.supNavGroupButton[data-active='true'] {
+  color: var(--accent-strong);
+  svg { color: var(--accent); }
+}
 .supNavGroupButton svg,
 .supNavLinks a svg,
 .supCollapse svg { flex-shrink: 0; }
@@ -98,16 +104,14 @@
   padding: 4px 10px 7px;
   margin-bottom: 4px;
   border-bottom: 1px solid var(--line);
-  font-size: 11px;
-  font-weight: 750;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--muted);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--ink);
 }
 .supNavLinks a[aria-current='page'] {
   background: color-mix(in srgb, var(--orange) 12%, var(--surface, #fff));
   color: var(--accent-strong, var(--accent));
-  font-weight: 680;
+  font-weight: 700;
   box-shadow: inset 3px 0 0 var(--orange);
 }
 .supNavGroupButton:hover,
@@ -129,13 +133,24 @@
 }
 .supRailDrawer { display: none; }
 .railCompact .supRail { padding-inline: 9px; }
+.railCompact .supNavGroups { overflow: visible; padding-right: 0; gap: 6px; }
+.railCompact .supNavGroup.hasFlyout { z-index: 1; }
 .railCompact .supRail .supWordmark { padding: 0; justify-self: center; }
 .railCompact .supRail .supWordmark strong,
-.railCompact .supNavGroupButton span,
-.railCompact .supRail .supChevron,
 .railCompact .supCollapse span { display: none; }
 .railCompact .supRail .supNavGroupButton,
-.railCompact .supCollapse { justify-content: center; }
+.railCompact .supCollapse { padding-inline: 0; justify-content: center; }
+.railCompact .supNavGroupButton { min-height: 42px; }
+.railCompact .supNavGroupButton[data-active='true'] {
+  background: color-mix(in srgb, var(--orange) 12%, var(--surface));
+  color: var(--accent-strong);
+  box-shadow: inset 3px 0 0 var(--orange);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .railCompact .supNavLinks.isFlyout:not([hidden]) { animation: supNavReveal 120ms ease-out; }
+  @keyframes supNavReveal { from { opacity: 0; transform: translateX(-4px); } }
+}
 
 @media (max-width: 900px), (max-height: 530px) {
   .supRail { display: none; }

@@ -258,12 +258,13 @@ test('Supervisor V2: 5-group Sidebar (nhóm AI tách riêng), Hướng dẫn app
   await expect(page.getByText('Checklist điều kiện đóng vận hành dự án')).toBeVisible();
   await expect(page.getByText('Chưa thể đóng vận hành dự án')).toBeVisible();
 
-  // Mở màn Xử lý cấp bách & An toàn (3 tab)
+  // Mở màn Xử lý cấp bách & An toàn (4 tab)
   await page.goto(`/#/${PROJECT}/urgent`);
   await expect(page.getByRole('heading', {name: 'Xử lý cấp bách & An toàn'})).toBeVisible();
-  await expect(page.getByRole('tab', {name: /Fast Track · 1/})).toBeVisible();
+  await expect(page.getByRole('tab', {name: /Sửa chữa cấp bách\s*1/})).toBeVisible();
   await expect(page.getByRole('tab', {name: /An toàn tạm thời/})).toBeVisible();
-  await expect(page.getByRole('tab', {name: /Tiếp nhận & Quá hạn SLA/})).toBeVisible();
+  await expect(page.getByRole('tab', {name: /^Chờ tiếp nhận/})).toBeVisible();
+  await expect(page.getByRole('tab', {name: /^Quá hạn/})).toBeVisible();
 
   // Mở màn Điều phối ngoại tuyến (3 tab)
   await page.goto(`/#/${PROJECT}/offline`);

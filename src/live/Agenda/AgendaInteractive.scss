@@ -1,0 +1,107 @@
+.agendaEventHour {
+  display: inline-block;
+  width: fit-content;
+  color: inherit;
+  font-family: var(--rg-font-data);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.agendaEventCard .agendaEventHour {
+  border-bottom: 1px solid currentColor;
+  margin-bottom: 2px;
+}
+
+a.agendaEventDetail {
+  background-color: #a63a0a;
+  color: #fff;
+  font-weight: 700;
+  line-height: 1.4;
+
+  &:is(:hover, :focus-visible) { background-color: #84300f; color: #fff; }
+}
+
+.agendaMiniCalendar .grid.grid-cols-7 button { height: 28px; }
+
+.agendaPriorityStrip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.agendaPriorityCard {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--surface, #fff);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 140ms ease, background-color 140ms ease, box-shadow 140ms ease;
+
+  &:hover {
+    border-color: color-mix(in srgb, var(--orange) 45%, var(--line));
+    box-shadow: var(--shadow-sm);
+  }
+  &[aria-pressed='true'] {
+    border-color: var(--orange);
+    background: color-mix(in srgb, var(--orange) 8%, var(--surface, #fff));
+    box-shadow: inset 3px 0 0 var(--orange);
+  }
+}
+
+.agendaPriorityMeta {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  span { font-size: 12px; font-weight: 650; color: var(--muted); }
+  strong {
+    font-size: 22px;
+    font-weight: 760;
+    line-height: 1.15;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+  }
+  small { font-size: 11.5px; color: var(--muted); }
+}
+
+.agendaPriorityIcon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--orange) 12%, var(--surface, #fff));
+  color: var(--accent);
+}
+
+.agendaPriorityCard.isIssue .agendaPriorityIcon {
+  background: color-mix(in srgb, #dc2626 12%, var(--surface, #fff));
+  color: #b91c1c;
+}
+.agendaPriorityCard.isIssue .agendaPriorityMeta strong { color: #b91c1c; }
+
+:root[data-theme="dark"] .agendaPriorityCard.isIssue {
+  .agendaPriorityIcon,
+  .agendaPriorityMeta strong { color: #f87171; }
+}
+
+@media (max-width: 780px) {
+  .agendaPriorityStrip { grid-template-columns: 1fr; }
+}
+
+@media (min-width: 1280px) {
+  .agendaScheduleGrid { grid-template-columns: minmax(0, 1fr) 280px; }
+}
+
+@media (min-width: 1440px) {
+  .agendaScheduleGrid { grid-template-columns: minmax(0, 1fr) 300px; }
+}

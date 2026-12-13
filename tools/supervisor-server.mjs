@@ -8,10 +8,6 @@ import {preview} from 'vite';
 import {allowsWrite, supervisorPreviewConfig} from './supervisor-capabilities.mjs';
 
 // Cookies use a hostname scope. The separate Studio on localhost uses the backend names.
-const cookieNames = new Map(['Session', 'Renewal', 'Csrf'].map(suffix =>
-  ['__Host-RoadGuardSup' + suffix, '__Host-RoadGuard' + suffix]));
-const previewNames = new Map(Array.from(cookieNames, ([local, backend]) => [backend, local]));
-
 function renameCookies(values, names) {
   return values.flatMap(value => {
     const separator = value.indexOf('=');
@@ -85,17 +81,25 @@ function trustedLocalhostTls() {
     });
     return {pfx: Buffer.from(encoded, 'base64'), passphrase};
   } catch {
-    throw Error('Ubuntu demo cần chứng chỉ localhost ASP.NET Core đã được Windows tin cậy.');
+    throw Error('Preview HTTPS cần chứng chỉ localhost ASP.NET Core đã được Windows tin cậy.');
   }
 }
 
 export async function startSupervisorPreview(environment, demo = false, options = {}) {
   const config = supervisorPreviewConfig(environment, demo, Boolean(options.readOnly));
   const docker = environment === 'docker';
-  const host = options.host ?? (docker ? '127.0.0.1' : 'localhost');
-  const port = options.port ?? (docker ? 4177 : demo ? 8743 : 4178);
-  const target = options.target ?? (docker ? 'https://localhost:38443' : 'https://roadguardsystem.tail79aea8.ts.net');
-  const https = demo && options.target === undefined ? trustedLocalhostTls() : undefined;
+  const securePreview = demo || (docker && options.https);
+  const namespace = docker && securePreview ? '__Host-RoadGuardSupDocker' : '__Host-RoadGuardSup';
+  const cookieNames = new Map(['Session', 'Renewal', 'Csrf'].map(suffix => [namespace + suffix, '__Host-RoadGuard' + suffix]));
+  const previewNames = new Map(Array.from(cookieNames, ([local, backend]) => [backend, local]));
+  const host = options.host ?? (docker && !securePreview ? '127.0.0.1' : 'localhost');
+  const port = options.port ?? (securePreview ? 8743 : docker ? 4177 : 4178);
+  const dockerTarget = process.env.RG_SUP_DOCKER_TARGET || 'https://localhost:38443';
+  if (docker && options.target === undefined && !/^https:\/\/localhost:\d{1,5}$/.test(dockerTarget)) {
+    throw Error('RG_SUP_DOCKER_TARGET cần URL HTTPS localhost có cổng riêng.');
+  }
+  const target = options.target ?? (docker ? dockerTarget : 'https://roadguardsystem.tail79aea8.ts.net');
+  const https = securePreview && options.target === undefined ? trustedLocalhostTls() : undefined;
   const agent = options.target === undefined ? new Agent(docker ? {
     ca: readFileSync(process.env.RG_SUP_DOCKER_CA || 'E:/RoadGuardTestsTemp/gps-proof-20261204/local-tls.crt'),
     family: 4,
@@ -146,7 +150,6 @@ export async function startSupervisorPreview(environment, demo = false, options 
             return sendProblem(res, 403, 'preview_host_denied', 'Địa chỉ preview không hợp lệ.');
           }
           const path = req.url.split('?', 1)[0];
-          if (path === '/') req.url = '/live.html';
           if (!path.startsWith('/api/')) return next();
 
           res.setHeader('Cache-Control', 'no-store');
@@ -185,10 +188,13 @@ export async function startSupervisorPreview(environment, demo = false, options 
 }
 
 if (import.meta.main) {
-  const [environment, flag, ...rest] = process.argv.slice(2);
-  if ((flag && flag !== '--demo' && flag !== '--read-only') || rest.length) {
-    throw Error('Chọn docker, ubuntu, ubuntu --demo hoặc ubuntu --read-only.');
+  const [environment = process.env.RG_SUP_ENV, flag, ...rest] = process.argv.slice(2);
+  if ((flag && flag !== '--demo' && flag !== '--read-only' && !(environment === 'docker' && flag === '--https')) || rest.length) {
+    throw Error('Chọn docker, docker --https, ubuntu, ubuntu --demo hoặc ubuntu --read-only.');
   }
-  const server = await startSupervisorPreview(environment, flag === '--demo', {readOnly: flag === '--read-only'});
+  const server = await startSupervisorPreview(environment, flag === '--demo', {
+    readOnly: flag === '--read-only',
+    https: flag === '--https',
+  });
   console.log(`Web Supervisor: ${server.resolvedUrls.local[0]}`);
 }

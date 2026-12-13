@@ -1,9 +1,10 @@
 import {useCallback,useRef,useState} from 'react';
 import {FileText,MapPinned} from 'lucide-react';
 import {request} from '../core/http';
-import {dateTime,useResource} from '../core/resource';
+import {useResource} from '../core/resource';
 import {EmptyState,ResourceState} from '../shared/ResourceState/ResourceState';
 import {ShortId,StatusPill} from '../shared/RecordMeta/RecordMeta';
+import {RecordPreview} from '../shared/RecordPreview/RecordPreview';
 import {cleanProjectCode,defectName,formatDate,formatDateTime,reasonLabel,statusLabel} from '../core/labels';
 import {CoverageConfirmation,CoveragePdf,provenanceLabel,sourceLabel} from './CoverageActions';
 import {coverageDocuments,roadCoverage} from './coverage.api';
@@ -12,6 +13,20 @@ import '../shared/RecordMeta/Records.scss';
 import './Coverage.scss';
 
 type DatasetCoverage = {methodVersion:string;items:{scope:{targetBand:string;segmentIds:string[]};positionCoverage:string;qualityCoverage:string;overallCoverage:string;coverageStatus?:string;reasons:string[]}[]};
+
+function kmStation(meters: number | null | undefined) {
+  if (meters == null || !Number.isFinite(meters)) return '—';
+  const rounded = Math.round(Math.abs(meters));
+  return 'Km ' + (meters < 0 ? '−' : '') + Math.floor(rounded / 1000) + '+' + String(rounded % 1000).padStart(3, '0');
+}
+
+export type SelectedRouteSegment = {
+  id: string;
+  sequence: number;
+  startMeters: number | null;
+  endMeters: number | null;
+  roadSectionId?: string;
+};
 
 export function DatasetCoverageView({dataset}: {dataset:string}) {
   const path = '/datasets/'+dataset+'/coverage';
@@ -22,13 +37,26 @@ export function DatasetCoverageView({dataset}: {dataset:string}) {
     {state.data?.items.length === 0 && <EmptyState title="Chưa có đánh giá phạm vi cho lượt nộp này."/>}
     <div className="recordGrid">{state.data?.items.map((row,index) => <article className="recordCard stack" key={row.scope.targetBand+index}>
       <header><h3>{defectName(row.scope.targetBand)}</h3><StatusPill>{statusLabel(row.coverageStatus || row.overallCoverage)}</StatusPill></header>
+      <RecordPreview kind="coverage" compact fallbackLabel="Dải bay khảo sát"/>
       <p className="recordFacts">{row.scope.segmentIds.length} đoạn · Định vị {statusLabel(row.positionCoverage)} · Chất lượng {statusLabel(row.qualityCoverage)}</p>
       {!!row.reasons.length && <p className="coverageNote">{row.reasons.map(reasonLabel).join(' · ')}</p>}
     </article>)}</div>
   </section>;
 }
 
-export default function RoadCoverage({project}: {project:string}) {
+export default function RoadCoverage({
+  project,
+  embedded = false,
+  selectedSegment,
+  onClearSegment,
+  onBackToMap,
+}: {
+  project: string;
+  embedded?: boolean;
+  selectedSegment?: SelectedRouteSegment;
+  onClearSegment?: () => void;
+  onBackToMap?: () => void;
+}) {
   const {capabilities} = usePreviewConfig();
   const coverage = useResource(project+'/road-coverage',signal=>roadCoverage(project,signal));
   const documents = useResource(project+'/handover-documents',signal=>coverageDocuments(project,signal));
@@ -58,24 +86,82 @@ export default function RoadCoverage({project}: {project:string}) {
     setSaved(message);
   }
   const callbacks = {onRefresh,onSaved,pendingCommand,beginCommand,endCommand};
+
+  function matchesSelectedSegment(row: {roadSectionId: string; from: number; to: number}) {
+    if (!selectedSegment) return false;
+    const sameSection = Boolean(selectedSegment.roadSectionId && row.roadSectionId === selectedSegment.roadSectionId);
+    const hasStation = selectedSegment.startMeters != null && selectedSegment.endMeters != null;
+    if (!hasStation) return sameSection;
+    const segMin = Math.min(selectedSegment.startMeters!, selectedSegment.endMeters!);
+    const segMax = Math.max(selectedSegment.startMeters!, selectedSegment.endMeters!);
+    const rowMin = Math.min(row.from, row.to);
+    const rowMax = Math.max(row.from, row.to);
+    const overlaps = rowMin <= segMax && rowMax >= segMin;
+    return sameSection ? overlaps : overlaps;
+  }
+
+  const orderedScopes = coverage.data?.scopes
+    ? [...coverage.data.scopes].sort((a, b) => Number(matchesSelectedSegment(b)) - Number(matchesSelectedSegment(a)))
+    : [];
+  const matchedCount = selectedSegment ? orderedScopes.filter(matchesSelectedSegment).length : 0;
+  const confirmedCount = coverage.data?.history.length ?? 0;
+
   return <section className="stack roadCoverage">
-    <header className="supFeatureTitle">
-      <h1>Phạm vi tuyến</h1>
-    </header>
+    {!embedded && <header className="supFeatureTitle">
+      <h1>Phạm vi bảo hành</h1>
+    </header>}
+    {selectedSegment && (
+      <div className="panel coverageSelectedBanner" role="status" data-selected-segment={selectedSegment.id}>
+        <div>
+          <strong>
+            Đang đối chiếu Đoạn {selectedSegment.sequence} · {kmStation(selectedSegment.startMeters)} – {kmStation(selectedSegment.endMeters)}
+          </strong>
+          <p className="recordFacts">
+            {coverage.data
+              ? matchedCount > 0
+                ? `Tìm thấy ${matchedCount} phạm vi bảo hành trùng mốc lý trình với đoạn đang chọn.`
+                : 'Chưa có phạm vi bảo hành trùng lý trình với đoạn đang chọn.'
+              : 'Đang đối chiếu phạm vi bảo hành theo đoạn đang chọn…'}
+          </p>
+        </div>
+        <div className="coverageSelectedActions">
+          {onBackToMap && <button type="button" className="secondary" onClick={onBackToMap}>Xem trên bản đồ</button>}
+          {onClearSegment && <button type="button" className="secondary" onClick={onClearSegment}>Bỏ chọn đoạn</button>}
+        </div>
+      </div>
+    )}
     {saved && <p className="coverageSaved" role="status">{saved}</p>}
     <section className="stack coverageSection">
-      <h2>Nghĩa vụ theo đoạn</h2>
-      <ResourceState state={coverage} loading="Đang tải nghĩa vụ theo đoạn…"/>
-      {coverage.data?.scopes.length === 0 && <EmptyState title="Chưa có nghĩa vụ theo đoạn."/>}
-      <div className="recordGrid">{coverage.data?.scopes.map(row => <article key={row.obligationId} className="recordCard stack">
-        <header><h3>{row.packageName || (row.defectTypeCode ? defectName(row.defectTypeCode) : 'Nghĩa vụ kiểm tra')}</h3>
-          <ShortId value={row.obligationId} label="mã nghĩa vụ"/></header>
-        <p className="recordFacts"><MapPinned size={16} aria-hidden="true"/>Mốc {row.from.toLocaleString('vi-VN')}–{row.to.toLocaleString('vi-VN')}</p>
-        <p className="recordFacts">Bề ngang {row.offsetFrom.toLocaleString('vi-VN')}–{row.offsetTo.toLocaleString('vi-VN')} m</p>
-        <div className="recordFacts">Đoạn <ShortId value={row.roadSectionId} label="mã đoạn"/>
-          Phiên bản vị trí <ShortId value={row.locationVersion} label="mã phiên bản"/>
-          Phạm vi <ShortId value={row.scopeHash} label="mã phạm vi"/></div>
-      </article>)}</div>
+      <div className="coverageSectionHead">
+        <h2>Phạm vi bảo hành theo mốc km</h2>
+        {coverage.data && (
+          <StatusPill tone={confirmedCount > 0 ? 'ok' : 'wait'}>
+            {confirmedCount > 0 ? `Đã xác nhận (${confirmedCount} lần)` : 'Chưa xác nhận phạm vi'}
+          </StatusPill>
+        )}
+      </div>
+      <ResourceState state={coverage} loading="Đang tải phạm vi bảo hành theo đoạn…"/>
+      {coverage.data?.scopes.length === 0 && <EmptyState title="Chưa có phạm vi bảo hành theo đoạn.">
+        Khi hồ sơ bàn giao và nguồn đối chiếu được xác nhận, mốc km bảo hành sẽ hiển thị tại đây.
+      </EmptyState>}
+      <div className="recordGrid">{orderedScopes.map(row => {
+        const matched = matchesSelectedSegment(row);
+        return <article key={row.obligationId} className={'recordCard stack' + (matched ? ' isMatchedSegment' : '')} data-matched-segment={matched ? 'true' : undefined}>
+          <header>
+            <h3>{row.packageName || (row.defectTypeCode ? defectName(row.defectTypeCode) : 'Phạm vi bảo hành')}</h3>
+            <StatusPill tone={matched ? 'ok' : 'neutral'}>{matched ? 'Khớp đoạn đang chọn' : 'Theo tuyến'}</StatusPill>
+          </header>
+          <p className="recordFacts coverageKmLine">
+            <MapPinned size={16} aria-hidden="true"/>
+            <strong>Mốc {kmStation(row.from)} – {kmStation(row.to)}</strong>
+          </p>
+          <RecordPreview kind="coverage" compact/>
+          <p className="recordFacts">Bề ngang {row.offsetFrom.toLocaleString('vi-VN')}–{row.offsetTo.toLocaleString('vi-VN')} m</p>
+          <div className="recordFacts">Nghĩa vụ <ShortId value={row.obligationId} label="mã nghĩa vụ" compact/>
+            Đoạn <ShortId value={row.roadSectionId} label="mã đoạn" compact/>
+            Phạm vi <ShortId value={row.scopeHash} label="mã phạm vi" compact/></div>
+        </article>;
+      })}</div>
     </section>
     <div className="coverageTwoCol">
       <section className="panel stack coverageSection">

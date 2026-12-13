@@ -1,5 +1,29 @@
 # Nhật ký thay đổi
 
+## Kết nối Ubuntu · 13/12/2026
+
+- Bản Web trên `main` dùng proxy cùng origin để kết nối backend Ubuntu. Các bài kiểm thử đăng nhập PM và SUP đọc tài khoản từ hồ sơ kiểm thử bên ngoài repo.
+
+## pm-all-web-apis-complete · 08/12/2026
+
+- **Hoàn phủ toàn bộ các API Web (PM & SUP) theo Swagger live 348 operation của BE `3c919858` (loại trừ đúng nhóm Mobile/Android/Crew/Operator/Reporter/Internal):**
+  - **Allowlist proxy (`tools/supervisor-capabilities.mjs`, `src/live/core/preview.ts`, `tools/supervisor-server.test.mjs`):** Mở đầy đủ 5 capability mới (`manageFieldTasks`, `manageDefectsAndCandidates`, `managePmCases`, `manageRepairOperations`, `manageAiAndMembers`) cùng các route hình học/vòng đời/ngoại tuyến/khảo sát PM; giữ chặn nghiêm các route ngoài Web (`12/12` proxy test PASS).
+  - **Wave 1 — Nhiệm vụ hiện trường & Khiếm khuyết (`FieldTaskActions.tsx`, `PmDefectsPage.tsx`):** Gắn đủ 7 lệnh Nhiệm vụ hiện trường (`create`, `assign`, `reassign`, `cancel`, `reviews`, `location-impact-decisions`, `evidence-reuse`, giữ trạng thái form khi xung đột 412) và màn mới `#/pm/projects/:projectId/defects` (Khiếm khuyết + Đánh giá/Xác minh/Công bố/Thu hồi + Ứng viên & Quyết định nguồn).
+  - **Wave 2 — Sửa chữa PM nâng cao (`PmRepairAdvancedPanels.tsx`, `PmRepairWorkspace.tsx`, `repairs.api.ts`):** Gắn đủ 23 endpoint nâng cao (Chính sách sửa chữa, Kế hoạch gói & hạng mục, Xác nhận/Đính chính FastTrack, Hủy/Chuyển đổi Normal/Rà soát lại, Giám sát cảnh báo FastTrack `GET/PUT/DELETE`, Nghĩa vụ & Biện pháp an toàn tạm thời + Gỡ bỏ) theo cơ chế nạp lười theo tab.
+  - **Wave 3 — Phản ánh PM ghi (`CasePmActions.tsx`, `CasesPanel.tsx`):** Gắn `report-links`, `report-splits`, `conclusions`, `publications` và xác nhận vị trí đối chiếu `GET/POST matching-location` kèm replay + giữ form khi xung đột `409`/`412`.
+  - **Wave 4 — Hình học mở rộng & Yêu cầu khảo sát (`PmAlignmentExtensions.tsx`, `SurveyRequestCreate.tsx`):** Gắn `crs-profiles`, `route-systems`, `road-sections`/`versions`, `pavement-plans`, `pavement-layouts/as-built`, `geometry-map-publications` (+ `layers`), `geometry-location-impacts` (+ `decisions`) và `survey-requests`.
+  - **Wave 5 — Điều phối, Nghiên cứu AI, Lưu giữ, Thống kê, Hồ sơ PM & Ngoại tuyến PM (`PmCoordinationPage.tsx`, `PmAiResearchPage.tsx`, `PmRetentionPage.tsx`, `PmReports.tsx`, `PmOfflinePage.tsx`, `Profile.tsx`):** Gắn đủ `members`, `clocks`, `receiving-requests`, `lifecycle` PM, `baseline-selections`, `telemetry-revisions`, `processing-jobs`, `validation-runs`, `ai-mock-runs`, `labels` (+ `revisions`/`review`), `retention`, `defect-statistics`, `offline` PM writes/lookups và `#/pm/profile` hiển thị đúng vai trò Quản lý dự án.
+  - **Nghiệm thu toàn diện:** `60/60` test PM mô phỏng/hợp đồng PASS (`17` mới + `43` cũ), `25/25` hồi quy SUP PASS, `12/12` proxy unit test PASS, và kiểm chứng LIVE trực tiếp trên Docker BE `https://localhost:18443` qua `http://127.0.0.1:4177` (15/15 màn PM đạt 0 lỗi 5xx, 0 pageerror, đạt trọn vẹn 5 mục DOM Gate).
+
+## pm-complete-and-sup-regression · 08/12/2026
+
+- **Hoàn thiện đầy đủ toàn bộ luồng PM Web & hồi quy Supervisor theo BE `3c919858` (nghiệm thu `1920×1080` & `1280×800`, 100% zoom):**
+  - **Khảo sát & GPS (`SurveyDatasetReview.tsx`, `SurveyDetail.tsx`, `SurveyPlanComplete.tsx`):** Sửa lỗi polling không cập nhật UI sau đánh giá GPS, thêm `AbortController` + chặn overlap và khóa `min-block-size` tránh giật bố cục cho đủ 6 trạng thái GPS; bổ sung form yêu cầu bổ sung gắn đúng bộ dữ liệu (`POST /survey-tasks/{taskId}/supplements`) và form hoàn tất kế hoạch khảo sát (`POST /survey-plans/{planId}/complete`, mở allowlist `completeSurveyPlan` trong `tools/supervisor-capabilities.mjs`).
+  - **Hiện trường (`ObservationGrants.tsx`, `FieldObservations.tsx`, `observationGrants.api.ts`):** Bổ sung cột **Đoạn tuyến** và định dạng **Phạm vi mốc km** (`Km 0+010 – Km 0+100`), banner chỉ đọc khi thiếu quyền, và trình xem ảnh hiện trường có nút thử lại khi ảnh ký sẵn hết hạn.
+  - **Sửa chữa thường 9 bước & Khiếu nại trễ (`PmRepairWorkspace.tsx`, `PmRepairFlowPanels.tsx`, `repairs.api.ts`):** Hoàn thiện thanh bước bàn giao 6 giai đoạn (PM/SUP/Đội thi công), form giao việc `POST .../assign`, form duyệt kết quả `POST .../tasks/{taskId}/attempts/reviews`, so sánh ảnh trước/sau (`BeforeAfterSlider` + `EvidenceDialog`), lịch sử tiếng Việt theo yêu cầu, giữ trạng thái form khi gặp xung đột `409`/`412`, và bộ lọc/tìm kiếm lưu trên URL.
+  - **Điều phối ngoại tuyến, Phản ánh & Thông báo PM (`PmOfflinePage.tsx`, `PmNotificationsInbox.tsx`, `pmNotifications.api.ts`, `PmWorkspace.tsx`, `PmProjectDetail.tsx`):** Thêm màn `#/pm/projects/:projectId/offline` (3 tab Thiết bị / Gói dữ liệu / Quyền bàn giao + thông báo quyền Supervisor), gắn màn **Phản ánh** (`CasesPanel`), mở hộp thư thông báo đầy đủ `#/pm/notifications` định tuyến đủ nguồn (khảo sát, hiện trường, sửa chữa, tim tuyến, phản ánh, dự án), và thanh điều hướng nhanh các khu vực trong trang Chi tiết dự án.
+  - **Sửa lỗi trọng tâm màn Đăng nhập (`SupervisorLogin.tsx`):** Gắn `tabIndex={-1}` lên `Alert` trạng thái để giữ focus ổn định sau luồng bắt buộc đổi mật khẩu.
+
 ## sup-gap-excess-complete ? 05/12/2026
 
 - **Ho?n t?t ??i so?t & n?ng c?p to?n di?n Web Supervisor theo chu?n `FE_Drone_Web` (`T37?T43`, [SPEC ??i so?t](docs/SPEC-GAP-EXCESS-SUP.md)):**

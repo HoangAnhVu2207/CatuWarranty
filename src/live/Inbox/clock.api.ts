@@ -9,6 +9,7 @@ export type Clock = {
   appointments?:{id:string;currentActorId:string;effectiveAt:string;reason:string}[];
 };
 type ClockPage = {status:string;items:Clock[];continuation?:object};
+export const isOverdueClock = (clock: Clock) => !clock.completedAt && clock.overdue;
 
 export const clockPath = (project:string) => projectRoot(project)+'/clocks';
 
@@ -16,6 +17,27 @@ export function clockPage(project:string,signal:AbortSignal,cursor?:object) {
   const query = new URLSearchParams({limit:'25'});
   if (cursor) query.set('cursor',JSON.stringify(cursor));
   return request<ClockPage>(clockPath(project)+'?'+query,{signal});
+}
+
+export async function overdueClocks(project: string, signal: AbortSignal): Promise<ClockPage> {
+  const items = new Map<string, Clock>();
+  const seen = new Set<string>();
+  let cursor: object | undefined;
+  let status: string;
+  do {
+    const page = await clockPage(project, signal, cursor);
+    status = page.status;
+    for (const clock of page.items) {
+      if (isOverdueClock(clock)) items.set(clock.id, clock);
+    }
+    cursor = page.continuation;
+    if (cursor) {
+      const key = JSON.stringify(cursor);
+      if (seen.has(key)) throw Error('Không thể tải đầy đủ danh sách nghĩa vụ.');
+      seen.add(key);
+    }
+  } while (cursor);
+  return {status, items: [...items.values()]};
 }
 
 export async function readClock(project:string,id:string) {

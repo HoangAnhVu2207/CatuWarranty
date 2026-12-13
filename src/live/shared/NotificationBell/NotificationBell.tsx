@@ -1,12 +1,23 @@
-import {useEffect, useRef, useState} from 'react';
+import {useEffect, useRef, useState, useSyncExternalStore} from 'react';
 import {useGSAP} from '@gsap/react';
 import {gsap} from 'gsap';
 import {Bell, Check, CheckCheck, ExternalLink} from 'lucide-react';
-import {pages, writeJson} from '../../core/http';
+import {errorText, writeJson} from '../../core/http';
 import {useResource} from '../../core/resource';
 import {formatDateTime} from '../../core/labels';
 import {workspaceHref} from '../../core/navigation';
 import {usePreviewConfig} from '../../core/preview';
+import {
+  cancelNotificationReadBatch,
+  getNotificationReadBatchState,
+  isNotificationReadBatchInFlight,
+  loadNotifications,
+  markAllNotificationsRead,
+  notifyNotificationsChanged,
+  subscribeNotificationReadBatchState,
+  subscribeNotificationsChanged,
+  type NotificationsPageResult,
+} from '../../Inbox/notifications.api';
 import './NotificationBell.scss';
 
 type NoticeRow = {
@@ -25,20 +36,47 @@ type NoticeRow = {
 const rowId = (n: NoticeRow) => n.notificationId || n.id || '';
 const isRead = (n: NoticeRow) => Boolean(n.read || n.readAt);
 
-export function NotificationBell({project, active}: {project: string; active: boolean}) {
+export function NotificationBell({project, active, noticeHref, viewAllHref}: {
+  project: string;
+  active: boolean;
+  noticeHref?: (id: string) => string;
+  viewAllHref?: string | null;
+}) {
   const {capabilities} = usePreviewConfig();
   const [open, setOpen] = useState(false);
   const [unreadOnly, setUnreadOnly] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [busyOne, setBusyOne] = useState(false);
   const [actionError, setActionError] = useState('');
+  const [retained, setRetained] = useState<NotificationsPageResult<NoticeRow>>();
   const wrap = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const popup = useRef<HTMLElement>(null);
+  const markAllBtn = useRef<HTMLButtonElement>(null);
+  const pendingFocusRestore = useRef(false);
 
-  const list = useResource('bell-notifications', signal => pages<NoticeRow>('/notifications', signal));
-  const items = list.data ?? [];
+  const batchState = useSyncExternalStore(subscribeNotificationReadBatchState, getNotificationReadBatchState);
+  const busy = busyOne || batchState.inFlight;
+  const list = useResource('bell-notifications', signal => loadNotifications<NoticeRow>(signal));
+  useEffect(() => {
+    if (list.data) setRetained(list.data);
+  }, [list.data]);
+  useEffect(() => subscribeNotificationsChanged(() => list.retry()), [list.retry]);
+  useEffect(() => () => cancelNotificationReadBatch(), []);
+
+  const data = list.data ?? retained;
+  const staleSnapshot = Boolean(retained && list.data === undefined);
+  const items = data?.items ?? [];
+  const asOf = data?.asOf;
+  const asOfValid = data?.asOfValid ?? false;
   const unreadCount = items.filter(n => !isRead(n)).length;
   const shown = (unreadOnly ? items.filter(n => !isRead(n)) : items).slice(0, 12);
+
+  useEffect(() => {
+    if (unreadCount === 0 && pendingFocusRestore.current) {
+      pendingFocusRestore.current = false;
+      if (open) popup.current?.focus({preventScroll: true});
+    }
+  }, [unreadCount, open]);
 
   useEffect(() => {
     if (!open) return;
@@ -68,25 +106,36 @@ export function NotificationBell({project, active}: {project: string; active: bo
 
   async function markOne(item: NoticeRow) {
     const id = rowId(item);
-    if (!id || busy) return;
-    setBusy(true); setActionError('');
+    if (!id || busy || staleSnapshot || isNotificationReadBatchInFlight()) return;
+    setBusyOne(true); setActionError('');
     try {
       await writeJson('/notifications/' + encodeURIComponent(id) + '/read', 'POST', '{}', crypto.randomUUID(), item.version);
-      list.retry();
+      notifyNotificationsChanged();
     } catch (e) {
-      setActionError(e instanceof Error ? e.message : 'Chưa đánh dấu đã đọc được.');
-    } finally { setBusy(false); }
+      setActionError(errorText(e));
+    } finally { setBusyOne(false); }
   }
 
   async function markAll() {
-    if (busy || !unreadCount) return;
-    setBusy(true); setActionError('');
+    if (busy || staleSnapshot || !unreadCount || !asOfValid || !asOf || isNotificationReadBatchInFlight()) return;
+    pendingFocusRestore.current = document.activeElement === markAllBtn.current;
+    setActionError('');
     try {
-      await writeJson('/notifications/read-batch', 'POST', JSON.stringify({upTo: new Date().toISOString()}), crypto.randomUUID());
-      list.retry();
+      const result = await markAllNotificationsRead({
+        through: asOf,
+        limit: 100,
+      });
+      if (result.aborted) {
+        pendingFocusRestore.current = false;
+        return;
+      }
+      if (document.activeElement !== markAllBtn.current) {
+        pendingFocusRestore.current = false;
+      }
     } catch (e) {
-      setActionError(e instanceof Error ? e.message : 'Chưa đánh dấu tất cả đã đọc được.');
-    } finally { setBusy(false); }
+      pendingFocusRestore.current = false;
+      setActionError(errorText(e));
+    }
   }
 
   return <div className="supBellWrap" ref={wrap}>
@@ -111,19 +160,36 @@ export function NotificationBell({project, active}: {project: string; active: bo
       </header>
 
       {capabilities.markNotificationRead && unreadCount > 0 && <div className="supBellBar">
-        <button type="button" className="secondary supBellReadAll" disabled={busy} onClick={() => void markAll()}>
-          <CheckCheck size={14} aria-hidden="true"/>Đánh dấu tất cả đã đọc
+        <button ref={markAllBtn} type="button" className="secondary supBellReadAll"
+          data-testid="bell-mark-all-read"
+          aria-disabled={busy || staleSnapshot || !asOfValid}
+          title={!asOfValid ? 'Thiếu mốc thời gian từ máy chủ, hãy tải lại danh sách' : undefined}
+          onBlur={() => { if (busy || staleSnapshot) pendingFocusRestore.current = false; }}
+          onClick={() => void markAll()}>
+          <CheckCheck size={14} aria-hidden="true"/>{batchState.inFlight ? (batchState.updated > 0 ? `Đang xử lý… (${batchState.updated})` : 'Đang xử lý…') : 'Đánh dấu tất cả đã đọc'}
         </button>
       </div>}
 
+      {data && unreadCount > 0 && !asOfValid && (
+        <p className="supBellError" role="alert">
+          Chưa nhận được mốc thời gian hợp lệ từ máy chủ.{' '}
+          <button type="button" className="secondary" onClick={list.retry}>Thử lại</button>
+        </p>
+      )}
+      {data && list.error && (
+        <p className="supBellError" role="alert">
+          {list.error}{' '}
+          <button type="button" className="secondary" onClick={list.retry}>Thử lại</button>
+        </p>
+      )}
       {actionError && <p className="supBellError" role="alert">{actionError}</p>}
 
       <div className="supBellList">
-        {list.data === undefined && !list.error && <p className="supBellEmpty" role="status">Đang tải thông báo…</p>}
-        {list.error && <div className="supBellEmpty" role="alert">
+        {data === undefined && !list.error && <p className="supBellEmpty" role="status">Đang tải thông báo…</p>}
+        {data === undefined && list.error && <div className="supBellEmpty" role="alert">
           Chưa tải được thông báo. <button type="button" className="secondary" onClick={list.retry}>Thử lại</button>
         </div>}
-        {list.data && !shown.length && <p className="supBellEmpty">
+        {data && !shown.length && <p className="supBellEmpty">
           {unreadOnly ? 'Không có thông báo chưa đọc.' : 'Bạn chưa có thông báo.'}
         </p>}
         {shown.map(item => {
@@ -131,24 +197,24 @@ export function NotificationBell({project, active}: {project: string; active: bo
           const unread = !isRead(item);
           return <article key={id} className={'supBellItem' + (unread ? ' isUnread' : '')}>
             <span className="supBellIndicator" aria-hidden="true"/>
-            <a className="supBellItemLink" href={workspaceHref(project, 'notifications/' + id)} onClick={() => setOpen(false)}>
+            <a className="supBellItemLink" href={noticeHref?.(id) ?? workspaceHref(project, 'notifications/' + id)} onClick={() => setOpen(false)}>
               <strong>{item.title || 'Thông báo hệ thống'}</strong>
               {item.message && item.message !== item.title && <p>{item.message}</p>}
               <time>{formatDateTime(item.occurredAt || item.createdAt)}</time>
             </a>
             {capabilities.markNotificationRead && unread && <button type="button" className="supBellTick"
-              disabled={busy} aria-label="Đánh dấu đã đọc" title="Đánh dấu đã đọc" onClick={() => void markOne(item)}>
+              disabled={busy || staleSnapshot} aria-label="Đánh dấu đã đọc" title="Đánh dấu đã đọc" onClick={() => void markOne(item)}>
               <Check size={15} aria-hidden="true"/>
             </button>}
           </article>;
         })}
       </div>
 
-      <footer className="supBellFoot">
-        <a href={workspaceHref(project, 'notifications')} onClick={() => setOpen(false)}>
+      {viewAllHref !== null && <footer className="supBellFoot">
+        <a href={viewAllHref ?? workspaceHref(project, 'notifications')} onClick={() => setOpen(false)}>
           Xem tất cả thông báo <ExternalLink size={13} aria-hidden="true"/>
         </a>
-      </footer>
+      </footer>}
     </section>}
   </div>;
 }

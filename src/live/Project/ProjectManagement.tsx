@@ -16,8 +16,8 @@ const assignmentDate = () => new Date().toISOString().slice(0,10);
 const value = (form:FormData,name:string) => String(form.get(name) ?? '').trim();
 type Saved = {name?:string; manager?:string};
 
-export function ProjectManagement({project,documents,onSaved}:{
-  project:string; documents?:Handover[]; onSaved:(value:Saved)=>void;
+export function ProjectManagement({project,documents,onSaved,section='all',onWarrantyChange}:{
+  project:string; documents?:Handover[]; onSaved:(value:Saved)=>void; section?:'all'|'info'|'warranty'; onWarrantyChange?:()=>void;
 }) {
   const {capabilities} = usePreviewConfig();
   const [message,setMessage] = useState('');
@@ -31,6 +31,7 @@ export function ProjectManagement({project,documents,onSaved}:{
   };
   return <div className="stack supProjectManagement">
     {message && <p className="projectSaved" role="status">{message}</p>}
+    {(section === 'all' || section === 'info') && <>
     <section className="panel stack projectManagementSection" aria-label="Thông tin công trình">
       <h2><Building2 size={18} aria-hidden="true"/> Thông tin công trình</h2>
       <ResourceState state={core} loading="Đang tải thông tin công trình…"/>
@@ -60,7 +61,8 @@ export function ProjectManagement({project,documents,onSaved}:{
         project={project} data={manager.data.primaryProjectManager} reload={manager.retry}
         onSaved={name=>{manager.retry(); saved('Đã đổi quản lý dự án chính.',{manager:name});}}/>}
     </section>
-    <section className="panel stack projectManagementSection" aria-label="Kỳ bảo hành">
+    </>}
+    {(section === 'all' || section === 'warranty') && <section className="panel stack projectManagementSection" aria-label="Kỳ bảo hành">
       <h2><CalendarRange size={18} aria-hidden="true"/> Kỳ bảo hành</h2>
       {overview.data?.warranties.length===0 && <EmptyState title="Chưa ghi nhận kỳ bảo hành."/>}
       {overview.data?.warranties.map(row=><div className="warrantyRow" key={row.id}>
@@ -71,8 +73,8 @@ export function ProjectManagement({project,documents,onSaved}:{
       </div>)}
       {mutable && core.data && overview.data && documents && <WarrantyEdit key={overview.data.warranties.length}
         data={core.data} documents={documents} reload={overview.retry}
-        onSaved={()=>{overview.retry(); saved('Đã ghi nhận kỳ bảo hành.');}}/>}
-    </section>
+        onSaved={()=>{overview.retry(); onWarrantyChange?.(); saved('Đã ghi nhận kỳ bảo hành.');}}/>}
+    </section>}
   </div>;
 }
 

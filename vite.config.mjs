@@ -11,7 +11,7 @@ export default defineConfig({
   },
   build: {
     rollupOptions: {
-      input: {preview: 'index.html', live: 'live.html'},
+      input: {app: 'index.html', live: 'live.html', preview: 'sample.html'},
     },
   },
 });

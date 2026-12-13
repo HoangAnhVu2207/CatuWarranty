@@ -5,6 +5,8 @@ import {Alert} from '@/components/arc/alert/alert';
 import {deadlineMeta} from '../../core/labels';
 import './RecordMeta.scss';
 
+const copyMessages = {copied: 'Đã sao chép', failed: 'Lỗi sao chép', couldNotCopy: 'Không sao chép được'};
+
 export function formatShortId(value?: string | null, disambiguate = false): string {
   const clean = String(value ?? '').trim();
   if (!clean) return '';
@@ -33,6 +35,7 @@ export function ShortId({value, label = 'mã hồ sơ', disambiguate = false, co
       variant="outline"
       className="supArcCopyBtn"
       aria-label={'Sao chép ' + label + ' #' + shown}
+      messages={copyMessages}
     />
   </span>;
 }

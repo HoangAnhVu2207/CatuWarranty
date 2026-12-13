@@ -91,16 +91,16 @@ export default function DroneRegistry() {
         <h1>Thiết bị bay</h1>
         {filtered && <p>{filtered.length} thiết bị</p>}
       </div>
-      <button type="button" className="primary recordLink" disabled={!editable}
-        title={editable ? 'Đăng ký thiết bị bay mới' : 'Đang ở chế độ chỉ đọc — cần bật quyền ghi để đăng ký thiết bị'}
-        onClick={event => editable && open(creating, event.currentTarget)}>
+      {editable && <button type="button" className="primary recordLink"
+        title="Đăng ký thiết bị bay mới"
+        onClick={event => open(creating, event.currentTarget)}>
         <Plus size={17} aria-hidden="true"/>Thêm thiết bị
-      </button>
+      </button>}
     </header>
     {!editable && <LockHint compact
       title="Đăng ký và cập nhật thiết bị bay đang khóa"
-      reason="Phiên hiện tại đang ở chế độ chỉ đọc nên không gửi lệnh đăng ký thiết bị mới (POST /drones)."
-      solution="Bật môi trường cho phép ghi (không dùng --read-only) để thêm mới hoặc chỉnh sửa thiết bị bay."
+      reason="Phiên hiện tại đang ở chế độ chỉ đọc nên không thể thêm mới hoặc chỉnh sửa thiết bị bay."
+      solution="Đăng nhập bằng tài khoản có quyền quản lý thiết bị bay để thực hiện thao tác này."
     />}
     <div className="panel droneTools">
       <label><span>Tìm thiết bị</span><span className="droneSearch"><Search size={17} aria-hidden="true"/>
@@ -123,9 +123,7 @@ export default function DroneRegistry() {
           <thead>
             <tr>
               <th>Mẫu thiết bị</th>
-              <th style={{width: '210px'}}>Số sê-ri</th>
-              <th style={{width: '200px'}}>Danh mục kiểm tra</th>
-              <th style={{width: '150px'}}>Mã thiết bị</th>
+              <th style={{width: '220px'}}>Số sê-ri</th>
               <th style={{width: '150px'}}>Trạng thái</th>
               <th style={{width: '195px'}} className="rgAlign-right">Thao tác</th>
             </tr>
@@ -139,8 +137,6 @@ export default function DroneRegistry() {
                 </h2>
               </td>
               <td><span><span className="supSrOnly">Số sê-ri </span><code className="droneSerial">{row.serialNo}</code></span></td>
-              <td className="droneChecklist">{row.checklistVersion || 'Chưa có'}</td>
-              <td><ShortId value={row.id} label="mã thiết bị" disambiguate={dupIds} compact/></td>
               <td><StatusPill tone={row.status === 'ACTIVE' ? 'ok' : row.status === 'MAINTENANCE' ? 'wait' : 'neutral'}>{statusText(row.status)}</StatusPill></td>
               <td className="rgAlign-right">
                 <button type="button" className="secondary droneRowBtn"

@@ -2,6 +2,7 @@ import {request, writeJson} from '../core/http';
 
 export type ProfileRecord = {
   id?: string;
+  userId?: string;
   email?: string;
   displayName?: string;
   fullName?: string;

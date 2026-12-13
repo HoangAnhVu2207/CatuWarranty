@@ -101,36 +101,32 @@ function extractLineCoords(raw: unknown): Position[] | null {
 }
 
 export async function loadCompanyRoadMap(signal: AbortSignal): Promise<CompanyRoadMapData> {
-  try {
-    const raw = await request<unknown>('/company/road-map', {signal});
-    const list: unknown[] = Array.isArray(raw)
-      ? raw
-      : raw && typeof raw === 'object'
-        ? ((raw as Record<string, unknown>).features as unknown[]
-          ?? (raw as Record<string, unknown>).routes as unknown[]
-          ?? (raw as Record<string, unknown>).items as unknown[]
-          ?? (raw as Record<string, unknown>).roadSections as unknown[]
-          ?? [])
-        : [];
-    const segments: Segment[] = [];
-    list.forEach((entry, index) => {
-      const coords = extractLineCoords(entry);
-      if (!coords) return;
-      const obj = (entry && typeof entry === 'object' ? entry : {}) as Record<string, unknown>;
-      const props = (obj.properties && typeof obj.properties === 'object' ? obj.properties : obj) as Record<string, unknown>;
-      const id = String(props.routeVersionId ?? props.roadSectionId ?? props.id ?? `company-route-${index}`);
-      segments.push({
-        id,
-        sequence: index + 1,
-        startStationMeters: null,
-        endStationMeters: null,
-        wgs84Geometry: {type: 'LineString', coordinates: coords},
-      });
+  const raw = await request<unknown>('/company/road-map', {signal});
+  const list: unknown[] = Array.isArray(raw)
+    ? raw
+    : raw && typeof raw === 'object'
+      ? ((raw as Record<string, unknown>).features as unknown[]
+        ?? (raw as Record<string, unknown>).routes as unknown[]
+        ?? (raw as Record<string, unknown>).items as unknown[]
+        ?? (raw as Record<string, unknown>).roadSections as unknown[]
+        ?? [])
+      : [];
+  const segments: Segment[] = [];
+  list.forEach((entry, index) => {
+    const coords = extractLineCoords(entry);
+    if (!coords) return;
+    const obj = (entry && typeof entry === 'object' ? entry : {}) as Record<string, unknown>;
+    const props = (obj.properties && typeof obj.properties === 'object' ? obj.properties : obj) as Record<string, unknown>;
+    const id = String(props.routeVersionId ?? props.roadSectionId ?? props.id ?? `company-route-${index}`);
+    segments.push({
+      id,
+      sequence: index + 1,
+      startStationMeters: null,
+      endStationMeters: null,
+      wgs84Geometry: {type: 'LineString', coordinates: coords},
     });
-    return {segments, totalRoutes: segments.length};
-  } catch {
-    return {segments: [], totalRoutes: 0};
-  }
+  });
+  return {segments, totalRoutes: segments.length};
 }
 
 export function loadDefectDetail(projectId: string, defectId: string, signal: AbortSignal) {

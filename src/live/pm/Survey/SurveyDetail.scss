@@ -1,0 +1,244 @@
+.pmSurveyDetail {
+  width: 100%;
+  min-width: 0;
+  gap: 20px;
+}
+
+.pmSurveyDetailHeader {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+}
+
+.pmSurveyDetailBack {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.pmSurveyDetailTitleBlock {
+  min-width: 0;
+  width: 100%;
+
+  h1 {
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-family: var(--rg-font-ui);
+    font-weight: 700;
+    color: var(--rg-ink, #292524);
+    overflow-wrap: anywhere;
+  }
+}
+
+.pmSurveyDetailProjectName {
+  margin: 6px 0 0;
+  font-size: 15px;
+  line-height: 1.45;
+  font-weight: 600;
+  color: var(--rg-muted, #57534e);
+  overflow-wrap: anywhere;
+}
+
+.pmSurveyDetailCard {
+  background: var(--rg-surface, #ffffff);
+  border: 1px solid var(--rg-border, #e7dfd5);
+  border-radius: 14px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.pmSurveyDetailCardHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+
+  h2 {
+    margin: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--rg-font-ui);
+    font-size: var(--rg-text-title);
+    line-height: var(--rg-leading-display);
+    font-weight: 700;
+    color: var(--rg-ink, #292524);
+  }
+}
+
+.pmSurveyDetailHighlight {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.pmSurveyDetailCode {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--rg-muted, #57534e);
+}
+
+.pmSurveyDetailMetaBadge {
+  font-family: var(--rg-font-data);
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  font-weight: 600;
+  color: #9a3412;
+  background: #fff7ed;
+  border: 1px solid #fed7aa;
+  border-radius: 999px;
+  padding: 4px 10px;
+}
+
+.pmSurveyDetailFacts {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px 20px;
+
+  > div {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  dt {
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: var(--rg-muted, #57534e);
+  }
+
+  dd {
+    margin: 0;
+    font-size: 14px;
+    line-height: 1.45;
+    color: var(--rg-ink, #292524);
+    overflow-wrap: anywhere;
+  }
+}
+
+.pmSurveyDetailMono {
+  font-family: var(--rg-font-data);
+  font-variant-numeric: tabular-nums;
+}
+
+.pmSurveyDetailWrap {
+  overflow-wrap: anywhere;
+}
+
+.pmSurveyDetailMuted {
+  color: var(--rg-muted, #57534e);
+  font-size: 13px;
+}
+
+.pmSurveyDetailScopeList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pmSurveyDetailScopeItem {
+  border: 1px solid var(--rg-border, #e7dfd5);
+  background: #faf7f2;
+  border-radius: 10px;
+  padding: 12px 14px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 10px 16px;
+}
+
+.pmSurveyDetailScopeRow {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+
+  > span:first-child {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--rg-muted, #57534e);
+  }
+}
+
+.pmSurveyDetailSubBlock {
+  padding-top: 12px;
+  border-top: 1px solid var(--rg-border, #e7dfd5);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+
+  h3 {
+    margin: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--rg-ink, #292524);
+  }
+}
+
+.pmSurveyDetailDatasetList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pmSurveyDetailDatasetItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  border: 1px solid var(--rg-border, #e7dfd5);
+  border-radius: 10px;
+  background: var(--rg-surface, #ffffff);
+
+  &.isCurrent {
+    background: #fff7ed;
+    border-color: #fed7aa;
+  }
+}
+
+.pmSurveyDetailDatasetMeta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.pmSurveyDetailLinkBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  text-decoration: none;
+  white-space: nowrap;
+}

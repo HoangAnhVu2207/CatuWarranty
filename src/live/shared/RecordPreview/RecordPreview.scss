@@ -1,0 +1,63 @@
+.rgRecordPreview {
+  position: relative;
+  display: grid;
+  place-items: center;
+  inline-size: 100%;
+  aspect-ratio: 3 / 1;
+  max-block-size: 128px;
+  min-block-size: 76px;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: 10px;
+  background: var(--surface-muted, #f4efe9);
+  color: var(--text-secondary, #66594f);
+}
+
+.rgRecordPreviewCompact {
+  max-block-size: 92px;
+  min-block-size: 68px;
+}
+
+.rgRecordPreview > :is(img, canvas) {
+  position: absolute;
+  inset: 0;
+  block-size: 100%;
+  inline-size: 100%;
+}
+
+.rgRecordPreview > img { object-fit: cover; }
+
+.rgRecordPreview[data-preview-kind='route'] {
+  background-color: var(--surface-muted, #f4efe9);
+  background-image: radial-gradient(color-mix(in srgb, var(--text-secondary, #66594f) 20%, transparent) 1px, transparent 1px);
+  background-size: 14px 14px;
+}
+
+.rgRecordPreview > canvas { object-fit: contain; }
+
+.rgRecordPreviewCaption {
+  position: absolute;
+  inset: auto 6px 6px auto;
+  padding: 3px 7px;
+  background: #29231eed;
+  color: #fff;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.rgRecordPreviewContext {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  padding: 0 8px;
+  text-align: center;
+  font-size: 12px;
+  line-height: 1.4;
+  font-weight: 550;
+}
+
+.rgRecordPreviewContext > svg { flex: none; }

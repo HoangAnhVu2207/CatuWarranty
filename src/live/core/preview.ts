@@ -1,9 +1,11 @@
 import {createContext,useContext} from 'react';
 
-export type Capability = 'createProject'|'decideRoadGeometry'|'approveRepair'|'confirmRepair'|'correctRepair'
+export type Capability = 'createProject'|'decideRoadGeometry'|'editRoadGeometryDrafts'|'produceRepairs'|'assignNormalRepair'|'reviewNormalRepair'|'approveRepair'|'confirmRepair'|'correctRepair'
   |'markNotificationRead'|'manageDrones'|'createExport'|'decideCase'|'managePersonnel'|'manageProject'|'manageLifecycle'|'manageAncillary'
   |'changeOwnPassword'|'manageRoadCoverage'|'retryAnalysis'|'retryVideoPreview'
-  |'manageOffline'|'manageUrgentDuties'|'manageNotificationSupervisor';
+  |'manageOffline'|'manageUrgentDuties'|'manageNotificationSupervisor'
+  |'manageObservationGrants'|'reviewFieldObservations'|'reviewLateClaims'|'createSurveyPlan'|'assignSurveyTask'|'manageSurveyTask'|'reviewSurveyDataset'|'completeSurveyTask'|'completeSurveyPlan'|'postponeSurveyPlan'|'postponeSurveyOccurrence'
+  |'manageFieldTasks'|'manageDefectsAndCandidates'|'managePmCases'|'manageRepairOperations'|'manageAiAndMembers';
 
 export type PreviewConfig = {
   environment: 'docker'|'ubuntu'|'unknown';

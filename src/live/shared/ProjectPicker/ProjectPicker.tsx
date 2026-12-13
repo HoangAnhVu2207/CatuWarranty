@@ -1,15 +1,15 @@
 import {useEffect, useMemo, useRef, useState} from 'react';
 import {useGSAP} from '@gsap/react';
 import {gsap} from 'gsap';
-import {AlertTriangle, CalendarRange, Check, ChevronDown, MapPin, Search, ShieldCheck} from 'lucide-react';
+import {AlertTriangle, Check, ChevronDown, MapPin, Search, ShieldCheck} from 'lucide-react';
 import {request} from '../../core/http';
 import {useResource} from '../../core/resource';
 import {cleanProjectCode, formatDate} from '../../core/labels';
 import type {Project} from '../../core/schedule';
 import './ProjectPicker.scss';
 
-type WarrantyOverview = {startDate?: string; endDate?: string; status?: string};
-type ProjectOverviewRow = {
+export type WarrantyOverview = {startDate?: string; endDate?: string; status?: string};
+export type ProjectOverviewRow = {
   projectId: string;
   locality?: string | null;
   warranties?: WarrantyOverview[] | null;
@@ -28,8 +28,12 @@ function warrantyText(warranties?: WarrantyOverview[] | null) {
   return {text: `BH: ${range}`, expiring};
 }
 
-export function ProjectPicker({projects, value, onChange}: {
-  projects: Project[]; value: string; onChange: (projectId: string) => void;
+export function ProjectPicker({projects, value, onChange, externalOverviews, onOpenChange}: {
+  projects: Project[];
+  value: string;
+  onChange: (projectId: string) => void;
+  externalOverviews?: Map<string, ProjectOverviewRow>;
+  onOpenChange?: (open: boolean) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -37,27 +41,36 @@ export function ProjectPicker({projects, value, onChange}: {
   const popup = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const searchInput = useRef<HTMLInputElement>(null);
+  const onOpenChangeRef = useRef(onOpenChange);
+  onOpenChangeRef.current = onOpenChange;
 
+  useEffect(() => {
+    onOpenChangeRef.current?.(open);
+  }, [open]);
+
+  const useExternalOverviews = externalOverviews !== undefined;
   const idList = useMemo(() => projects.map(p => p.projectId).join(','), [projects]);
-  const overviews = useResource(idList ? 'project-overviews/' + idList : '', async signal => {
-    if (!projects.length) return [] as ProjectOverviewRow[];
-    const params = new URLSearchParams();
-    for (const p of projects) params.append('ids', p.projectId);
-    const res = await request<ProjectOverviewRow[] | {items: ProjectOverviewRow[]}>(
-      '/projects/overviews?' + params.toString(), {signal},
-    );
-    return Array.isArray(res) ? res : (res?.items ?? []);
-  });
+  const overviews = useResource(
+    !useExternalOverviews && idList ? 'project-overviews/' + idList : '',
+    async signal => {
+      if (useExternalOverviews || !projects.length) return [] as ProjectOverviewRow[];
+      const params = new URLSearchParams();
+      for (const p of projects) params.append('ids', p.projectId);
+      const res = await request<ProjectOverviewRow[] | {items: ProjectOverviewRow[]}>(
+        '/projects/overviews?' + params.toString(), {signal},
+      );
+      return Array.isArray(res) ? res : (res?.items ?? []);
+    },
+  );
 
   const overviewMap = useMemo(() => {
+    if (externalOverviews !== undefined) return externalOverviews;
     const map = new Map<string, ProjectOverviewRow>();
     for (const row of overviews.data ?? []) map.set(row.projectId, row);
     return map;
-  }, [overviews.data]);
+  }, [externalOverviews, overviews.data]);
 
   const current = projects.find(p => p.projectId === value);
-  const currentOv = current ? overviewMap.get(current.projectId) : undefined;
-  const currentWarranty = warrantyText(currentOv?.warranties);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -114,13 +127,10 @@ export function ProjectPicker({projects, value, onChange}: {
       </select>
       <button ref={trigger} type="button" className="supPickerTrigger"
         aria-expanded={open} aria-haspopup="listbox" aria-controls={open ? 'sup-project-popover' : undefined}
+        aria-label={current ? `Dự án đang chọn: ${current.name}` : 'Chọn dự án'}
         onClick={() => setOpen(v => !v)}>
         {current ? <span className="supPickerSummary">
-          <span className="supPickerCode">{cleanProjectCode(current.projectCode)}</span>
           <span className="supPickerName" title={current.name}>{current.name}</span>
-          {currentOv && <span className={'supPickerWarranty' + (currentWarranty.expiring ? ' isExpiring' : '')}>
-            <CalendarRange size={12} aria-hidden="true"/>{currentWarranty.text}
-          </span>}
         </span> : <span className="supPickerPlaceholder">Chọn dự án trong phạm vi</span>}
         <ChevronDown size={16} aria-hidden="true" className={'supPickerArrow' + (open ? ' isOpen' : '')}/>
       </button>

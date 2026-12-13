@@ -37,5 +37,14 @@ tools/                   preview, profile, runner và kiểm proxy
 
 - Bật thao tác theo contract, vai trò, trạng thái và version của đúng tài nguyên. Mỗi mutation kiểm phản hồi và GET đọc lại. Giữ cookie thuộc trình duyệt, token trong phạm vi phiên, cùng một key và payload khi replay lần gửi bị mất phản hồi. Sau xung đột phải tải phiên bản mới và xác nhận lại quyết định.
 - Trình xem dùng URL nội dung do BE cấp qua WebSession. Giữ nguyên URL S3 ký sẵn. Dùng manifest và metadata của nguồn để ghép GPS, frame, bbox, geometry và file.
-- Kiểm ở 1920 px (24 inch), 1440 px và 390 px. Mỗi luồng có bài headless nhanh và chế độ trình diễn mở trình duyệt. Báo riêng mock, Docker và Ubuntu, có mã hồ sơ và kết quả khi phù hợp. Tham chiếu [điều kiện nghiệm thu](PLAN.md#nghiệm-thu).
+- Mỗi luồng có bài headless nhanh và chế độ trình diễn mở trình duyệt. Dùng kích thước nghiệm thu của từng vai trò bên dưới. Báo riêng mock, Docker và Ubuntu, có mã hồ sơ và kết quả khi phù hợp. Tham chiếu [điều kiện nghiệm thu](PLAN.md#nghiệm-thu).
 - Trước commit, cập nhật knowledge space FE cho thay đổi thực tế trong SPEC, DESIGN hoặc API-SUP. Ghi lịch sử vào `CHANGELOG.md` khi có lần thay đổi cần ghi. Giữ quy trình và spec ở dạng hiện hành.
+
+## Mandatory Post-Edit Interactive Playwright Gate
+
+**PM Web dùng Chrome 1280×800 ở zoom 100%** cho toàn bộ thiết kế và nghiệm thu. Đo theo vùng nội dung sau sidebar và kiểm trực tiếp mép phải sau khi đổi tab, lọc hoặc mở chi tiết. KPI, bộ lọc và nhóm nút tự xuống hàng khi thiếu chỗ. Nếu cần cuộn ngang, giới hạn trong vùng bảng. Mỗi task đi theo thứ tự làm đúng → làm đủ → làm đẹp. Dùng `playwright.pm.config.ts` và lưu ảnh sau thao tác, ghi rõ ca dùng API thật hoặc mô phỏng.
+
+1. Với từng màn SUP đã sửa, lập ma trận tương tác ở `1280×800` và `1440×900` trên trình duyệt Playwright nối Docker BE local có dữ liệu thật. Ghi từng nút, mục menu, tab, bộ lọc, ô tìm kiếm, thẻ, popover và hành động nghiệp vụ theo đúng vai trò và trạng thái.
+2. Gọi `.click()` cho từng mục trong ma trận, chờ UI và API ổn định, xác nhận thay đổi thực tế rồi chụp ảnh hậu trạng thái theo tên màn, thao tác và chiều rộng. Kiểm tra URL và trạng thái giao diện khi bấm Back hoặc tải lại ở những luồng có lưu ngữ cảnh. Mỗi thao tác không ra kết quả hoặc phát sinh 4xx/5xx ngoài dự kiến là FAIL.
+3. Sau mỗi cú bấm, kiểm tra tràn ngang (`scrollWidth <= innerWidth`), đè phần tử liền kề (>1 px là FAIL), cắt chữ (`scrollHeight > clientHeight + 2` nếu overflow ẩn), lộ HTTP/mã lỗi/UUID trong nội dung lỗi và tỷ lệ tương phản của nút chính nền đậm (tối thiểu 4,5:1).
+4. Mở từng ảnh hậu trạng thái để soi dấu tiếng Việt, bố cục, ảnh thẻ và trạng thái nút. Đọc Console và Network. Tự sửa lỗi rồi chạy lại ma trận tại các kích thước đã chốt cho vai trò tương ứng. Khi báo nghiệm thu, ghi từng hành động đã kiểm, kết quả 5 mục DOM, link ảnh và những hành động chưa xác minh, nếu có.

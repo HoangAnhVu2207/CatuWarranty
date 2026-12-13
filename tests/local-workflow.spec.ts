@@ -29,11 +29,14 @@ test(environmentLabel+' · Sup tạo dự án, PM trình tuyến, Sup duyệt r�
  }
  const resumeProject=process.env.RG_LOCAL_PREPARED_PROJECT;
  let projectId:string;
+ let projectCode:string;
  if(resumeProject){
    projectId=resumeProject;
+   projectCode='WEB-'+projectId.slice(0,8);
  }else{
- await page.getByRole('link',{name:'Tạo dự án',exact:true}).click();
+ await page.getByRole('link',{name:'Tạo dự án mới',exact:true}).click();
  const code=(docker ? 'WEB-' : 'WEB-DEMO-')+Date.now().toString(36).toUpperCase();
+ projectCode=code;
  await page.getByLabel('Tên dự án').fill('Kiểm thử tuyến '+code);
  await page.getByLabel('Mã dự án').fill(code);
  const pm=page.getByRole('option',{name:/pm-kenh-dong/i});await expect(pm).toHaveCount(1);
@@ -42,7 +45,7 @@ test(environmentLabel+' · Sup tạo dự án, PM trình tuyến, Sup duyệt r�
  await page.getByLabel('Quản lý dự án phụ trách').selectOption(managerId);
  await page.getByLabel('Ngày bàn giao').fill('2026-01-01');
  await page.getByLabel('Ngày hết bảo hành').fill('2025-12-31');
- await page.getByLabel('PDF bàn giao').setInputFiles(pdfFixture);
+ await page.getByLabel('Tệp biên bản bàn giao (PDF)').setInputFiles(pdfFixture);
  const received=page.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname==='/api/v1/projects',{timeout:65000});
  void received.catch(()=>{});
  await page.getByRole('button',{name:'Lưu dự án'}).click();
@@ -106,31 +109,46 @@ test(environmentLabel+' · Sup tạo dự án, PM trình tuyến, Sup duyệt r�
  console.log('LOCAL_PROJECT='+projectId+' PDF='+verified?.fileId+' STATE=VERIFIED BROWSER_ETAG=read');
  if(process.env.RG_PREPARE_PROJECT==='1')return;
  }
- const code=(await readSupervisor(page,'/api/v1/projects/overviews?ids='+projectId)).ok
-   ? (await page.getByRole('combobox',{name:'Dự án',exact:true}).locator('option[value="'+projectId+'"]').textContent() || '').split(' · ').at(-1)!
-   : 'WEB-'+projectId.slice(0,8);
- await role('PM','draft-route',projectId);
- await actor.locator('#route-code').fill('R-'+code);
- await actor.locator('#route-file').setInputFiles(routeFixture);
- await actor.locator('#road-width').fill('12');
- const {draftId}=await submit('draft-route','/submit');await expect(actor.locator('#survey-status')).toContainText('Đã gửi');
- await page.goto(supOrigin+'/#/'+projectId+'/geometry');await expect(page.getByText('Chờ giám sát duyệt',{exact:true})).toBeVisible();
+ const base=supOrigin+'/api/v1/projects/'+projectId;
+ const returned='Bổ sung bề rộng mặt đường cho bài nghiệm thu';
+ let alreadyReturned=false;
+ let draftId=process.env.RG_LOCAL_PREPARED_DRAFT;
+ if(draftId){
+   expect(docker && resumeProject,'Chỉ tiếp tục draft trên dự án thử Docker đã chỉ định').toBeTruthy();
+   const existing=await readSupervisor(page,base+'/road-geometry-submission');
+   expect(existing.status).toBe(200);
+   expect(existing.body).toMatchObject({draftId,currentReview:{number:1}});
+   alreadyReturned=existing.body.currentReview.outcome==='REJECTED';
+   expect(existing.body.currentReview).toMatchObject(alreadyReturned
+     ? {outcome:'REJECTED',rejectionReason:returned}
+     : {outcome:'SUBMITTED'});
+ }else{
+   await role('PM','draft-route',projectId);
+   await actor.locator('#route-code').fill('R-'+projectCode);
+   await actor.locator('#route-file').setInputFiles(routeFixture);
+   await actor.locator('#road-width').fill('12');
+   const submitted=await submit('draft-route','/submit');
+   draftId=submitted.draftId;
+   await expect(actor.locator('#survey-status')).toContainText('Đã gửi');
+ }
+ await page.goto(supOrigin+'/#/'+projectId+'/geometry');
+ if(!alreadyReturned)await expect(page.getByText('Chờ giám sát duyệt',{exact:true})).toBeVisible();
  if(process.env.RG_PREPARE_ROUTE==='1'){
    console.log('LOCAL_PROJECT='+projectId+' DRAFT='+draftId+' SUP_REVIEW='+page.url());
    return;
  }
- const base=supOrigin+'/api/v1/projects/'+projectId;
  if(docker){
-   const returned='Bổ sung bề rộng mặt đường cho bài nghiệm thu';
-   await page.getByLabel('Lý do quyết định').fill(returned);
-   const rejected=page.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname.endsWith('/'+draftId+'/reject'));
-   await page.getByRole('button',{name:'Trả lại quản lý dự án'}).click();
-   expect((await rejected).ok()).toBe(true);
-   await expect(page.getByText('Đã trả về quản lý dự án',{exact:true})).toBeVisible();
+   if(!alreadyReturned){
+     await page.getByLabel('Lý do quyết định').fill(returned);
+     const rejected=page.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname.endsWith('/'+draftId+'/reject'));
+     await page.getByRole('button',{name:'Trả lại quản lý dự án'}).click();
+     expect((await rejected).ok()).toBe(true);
+     await expect(page.getByRole('status').getByText('Đã trả lại tim tuyến.',{exact:true})).toBeVisible();
+   }
    const firstReview=(await readSupervisor(page,base+'/road-geometry-submission')).body;
    expect(firstReview.currentReview).toMatchObject({number:1,outcome:'REJECTED',rejectionReason:returned});
    await role('PM','draft-route',projectId);
-   await actor.locator('#route-code').fill('R-'+code);
+   await actor.locator('#route-code').fill('R-'+projectCode);
    await actor.locator('#route-file').setInputFiles(routeFixture);
    await actor.locator('#road-width').fill('14');
    const revised=await submit('draft-route','/submit');
@@ -172,5 +190,5 @@ test(environmentLabel+' · Sup tạo dự án, PM trình tuyến, Sup duyệt r�
    await openStudioRole(actor,accounts,'CREW');
  }
  await expect(actor.locator('#active-account')).toContainText('CREW');
- await page.reload();await expect(page.getByRole('heading',{name:'Tuyến và đoạn'})).toBeVisible();
+ await page.reload();await expect(page.getByRole('heading',{name:'Tuyến & Phạm vi bảo hành',exact:true})).toBeVisible();
 });

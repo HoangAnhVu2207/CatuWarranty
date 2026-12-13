@@ -375,3 +375,117 @@
     grid-template-columns: 1fr;
   }
 }
+
+.approvalsTotalBadge.hasError {
+  background: color-mix(in srgb, #dc2626 10%, var(--surface, #fff));
+  color: #b91c1c;
+  border-color: color-mix(in srgb, #dc2626 28%, transparent);
+}
+
+.approvalsSourceWarn,
+.approvalsCoverageBanner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 14px;
+  border-radius: 12px;
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+.approvalsSourceWarn {
+  background: color-mix(in srgb, #dc2626 9%, var(--surface, #fff));
+  border: 1px solid color-mix(in srgb, #dc2626 28%, transparent);
+  color: #991b1b;
+}
+
+.approvalsSourceWarn > span { flex: 1 1 260px; }
+
+.approvalsCoverageBanner {
+  background: color-mix(in srgb, #d97706 10%, var(--surface, #fff));
+  border: 1px solid color-mix(in srgb, #d97706 32%, transparent);
+  color: #92400e;
+}
+
+.approvalsCoverageBanner p { margin: 2px 0 0; font-size: 12.5px; color: var(--muted); }
+
+.approvalsModeBar {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  width: fit-content;
+  border-radius: 12px;
+  background: var(--surface-soft, #f5f2ec);
+  border: 1px solid var(--line);
+}
+
+.approvalsModeBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.approvalsModeBtn.isActive {
+  background: var(--surface, #fff);
+  color: var(--accent-strong, var(--accent));
+  border-color: color-mix(in srgb, var(--orange) 28%, var(--line));
+  box-shadow: var(--shadow-sm);
+}
+
+.approvalsHistoryFilters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.approvalsChip {
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface, #fff);
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.approvalsChip.isActive {
+  background: color-mix(in srgb, var(--orange) 12%, var(--surface, #fff));
+  color: var(--accent-strong, var(--accent));
+  border-color: color-mix(in srgb, var(--orange) 36%, transparent);
+}
+
+.approvalsHistoryList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.approvalsHistoryItem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 15px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface, #fff);
+}
+
+.approvalsHistoryMain { display: grid; gap: 6px; min-width: 0; flex: 1 1 280px; }
+.approvalsHistoryTime { font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.approvalsHistoryActor { font-size: 12.5px; color: var(--muted); }
+.approvalsHistorySummary { margin: 0; font-size: 13.5px; color: var(--ink); }

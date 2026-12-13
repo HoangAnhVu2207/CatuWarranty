@@ -46,3 +46,39 @@
   grid-template-columns: repeat(auto-fit,minmax(min(100%,13rem),1fr));
   gap: 10px;
 }
+.coverageSection .rgRecordPreviewCompact { max-inline-size: 420px; }
+
+.coverageSectionHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.coverageSelectedBanner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 16px;
+  border-color: color-mix(in srgb, var(--orange) 36%, var(--line));
+  background: color-mix(in srgb, var(--orange) 7%, var(--surface, #fff));
+}
+
+.coverageSelectedActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.coverageKmLine {
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+.recordCard.isMatchedSegment {
+  border-color: color-mix(in srgb, var(--orange) 55%, var(--line));
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--orange) 16%, transparent);
+}

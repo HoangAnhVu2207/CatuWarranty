@@ -1,24 +1,24 @@
 import {useEffect, useMemo, useRef, useState} from 'react';
 import {
   Activity, BrainCircuit, CalendarDays, ChartNoAxesColumn, ClipboardCheck, Film, FolderOpen,
-  Gauge, LayoutDashboard, Map, MessageSquare, Plane, Route, Search, ShieldAlert, ShieldCheck,
+  Gauge, LayoutDashboard, MessageSquare, Plane, Route, Search, ShieldAlert, ShieldCheck,
   SlidersHorizontal, UserCircle, Users, WifiOff, Workflow,
 } from 'lucide-react';
 import {Popover, PopoverContent, PopoverTrigger} from '@/components/ui/popover';
+import Tooltip from '@/components/arc/tooltip/tooltip';
 import {workspaceHref} from '../../core/navigation';
 
 const QUICK_ROUTES = [
   {key: 'dashboard', label: 'Tổng quan đa dự án', group: 'Điều hành', icon: LayoutDashboard},
-  {key: '', label: 'Lịch giám sát (Google Calendar)', group: 'Điều hành', icon: CalendarDays},
+  {key: '', label: 'Lịch giám sát', group: 'Điều hành', icon: CalendarDays},
   {key: 'approvals', label: 'Trung tâm Nghiệm thu', group: 'Điều hành', icon: ShieldCheck},
   {key: 'urgent', label: 'Xử lý cấp bách & An toàn', group: 'Điều hành', icon: ShieldAlert},
   {key: 'cases', label: 'Tiếp nhận phản ánh', group: 'Điều hành', icon: MessageSquare},
-  {key: 'geometry', label: 'Tuyến & Bản đồ 180°', group: 'Bản đồ & Hiện trường', icon: Route},
-  {key: 'coverage', label: 'Phạm vi tuyến', group: 'Bản đồ & Hiện trường', icon: Map},
+  {key: 'geometry', label: 'Tuyến & Phạm vi bảo hành', group: 'Bản đồ & Hiện trường', icon: Route},
   {key: 'surveys', label: 'Nhiệm vụ khảo sát', group: 'Bản đồ & Hiện trường', icon: Plane},
   {key: 'repairs', label: 'Hồ sơ sửa chữa', group: 'Bản đồ & Hiện trường', icon: ClipboardCheck},
   {key: 'ai', label: 'Phân tích & Video AI', group: 'Trí tuệ nhân tạo', icon: Film},
-  {key: 'ai-models', label: 'Kiểm tra Models AI', group: 'Trí tuệ nhân tạo', icon: Gauge},
+  {key: 'ai-models', label: 'Kiểm định mô hình AI', group: 'Trí tuệ nhân tạo', icon: Gauge},
   {key: 'project', label: 'Hồ sơ dự án', group: 'Dự án & Nguồn lực', icon: FolderOpen},
   {key: 'lifecycle', label: 'Vòng đời & Đóng dự án', group: 'Dự án & Nguồn lực', icon: Workflow},
   {key: 'offline', label: 'Điều phối ngoại tuyến', group: 'Dự án & Nguồn lực', icon: WifiOff},
@@ -34,22 +34,74 @@ export function QuickJump({project}: {project: string}) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const closeReasonRef = useRef<'keyboard' | 'outside' | 'navigate' | 'same-route' | null>(null);
+
+  const openRef = useRef(open);
+  openRef.current = open;
+
+  function focusCurrentHeadingOrTrigger() {
+    const heading = document.querySelector<HTMLElement>('main h1');
+    if (heading) {
+      if (!heading.hasAttribute('tabindex')) heading.tabIndex = -1;
+      heading.focus({preventScroll: true});
+    } else {
+      triggerRef.current?.focus({preventScroll: true});
+    }
+  }
+
+  function closeWithReason(reason: 'keyboard' | 'outside' | 'navigate' | 'same-route') {
+    closeReasonRef.current = reason;
+    setOpen(false);
+    if (reason === 'keyboard') {
+      queueMicrotask(() => {
+        if (closeReasonRef.current === 'keyboard') {
+          triggerRef.current?.focus({preventScroll: true});
+          closeReasonRef.current = null;
+        }
+      });
+    } else if (reason === 'same-route') {
+      queueMicrotask(() => {
+        if (closeReasonRef.current === 'same-route') {
+          focusCurrentHeadingOrTrigger();
+          closeReasonRef.current = null;
+        }
+      });
+    }
+  }
+
+  function handleOpenChange(next: boolean) {
+    if (next) {
+      closeReasonRef.current = null;
+      setOpen(true);
+      return;
+    }
+    if (!closeReasonRef.current) {
+      closeReasonRef.current = 'outside';
+    }
+    setOpen(false);
+  }
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        setOpen(v => !v);
+        if (openRef.current) {
+          closeWithReason('keyboard');
+        } else {
+          handleOpenChange(true);
+        }
+      } else if (e.key === 'Escape' && openRef.current) {
+        e.preventDefault();
+        closeWithReason('keyboard');
       }
     };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
   }, []);
 
   useEffect(() => {
-    if (open) {
-      setTimeout(() => inputRef.current?.focus(), 20);
-    } else {
+    if (!open) {
       setQuery('');
     }
   }, [open]);
@@ -63,28 +115,63 @@ export function QuickJump({project}: {project: string}) {
   }, [query]);
 
   function navigateTo(key: string) {
-    setOpen(false);
-    location.hash = key === 'profile' ? '#/profile' : workspaceHref(project, key);
+    const targetHash = key === 'profile' ? '#/profile' : workspaceHref(project, key);
+    const currentPath = location.hash.split('?')[0];
+    if (currentPath === targetHash) {
+      closeWithReason('same-route');
+      return;
+    }
+    closeWithReason('navigate');
+    location.hash = targetHash;
   }
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <button
-          type="button"
-          className="hidden h-9 min-w-[200px] items-center justify-between gap-2 rounded-full border border-border bg-muted/70 px-3.5 text-xs text-muted-foreground transition-colors hover:border-primary/40 hover:bg-card hover:text-foreground lg:inline-flex"
-          aria-label="Tìm nhanh màn hình (Ctrl+K)"
-        >
-          <span className="inline-flex items-center gap-2">
-            <Search className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-            <span>Tìm nhanh màn hình…</span>
-          </span>
-          <kbd className="rounded border border-border bg-card px-1.5 py-0.5 font-mono text-[10px] font-semibold text-muted-foreground">
-            Ctrl K
-          </kbd>
-        </button>
-      </PopoverTrigger>
-      <PopoverContent align="start" className="w-[340px] p-0 overflow-hidden">
+    <Popover open={open} onOpenChange={handleOpenChange}>
+      <Tooltip content="Tìm nhanh (Ctrl+K)">
+        <PopoverTrigger asChild>
+          <button
+            ref={triggerRef}
+            type="button"
+            className="supIconButton"
+            aria-label="Tìm nhanh (Ctrl+K)"
+            aria-expanded={open}
+            aria-haspopup="dialog"
+          >
+            <Search size={18} aria-hidden="true" />
+          </button>
+        </PopoverTrigger>
+      </Tooltip>
+      <PopoverContent
+        align="end"
+        className="w-[min(420px,calc(100vw-24px))] p-0 overflow-hidden"
+        aria-label="Tìm nhanh màn hình"
+        onOpenAutoFocus={e => {
+          e.preventDefault();
+          inputRef.current?.focus({preventScroll: true});
+        }}
+        onCloseAutoFocus={e => {
+          e.preventDefault();
+          const reason = closeReasonRef.current;
+          closeReasonRef.current = null;
+          if (reason === 'keyboard') {
+            triggerRef.current?.focus({preventScroll: true});
+          } else if (reason === 'same-route') {
+            focusCurrentHeadingOrTrigger();
+          }
+        }}
+        onPointerDownOutside={() => {
+          closeReasonRef.current = 'outside';
+        }}
+        onFocusOutside={e => {
+          const target = e.target as HTMLElement | null;
+          if (target && (target.matches('h1, main') || target.getAttribute('tabindex') === '-1')) {
+            e.preventDefault();
+            inputRef.current?.focus({preventScroll: true});
+            return;
+          }
+          closeReasonRef.current = 'outside';
+        }}
+      >
         <div className="flex items-center gap-2 border-b border-border bg-muted/40 px-3.5 py-2.5">
           <Search className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
           <input
@@ -98,9 +185,13 @@ export function QuickJump({project}: {project: string}) {
                 navigateTo(items[0].key);
               }
             }}
-            placeholder="Nhập tên màn hình (ví dụ: Lịch, Phản ánh, 180°)…"
-            className="w-full border-0 bg-transparent text-xs text-foreground placeholder:text-muted-foreground focus:outline-none"
+            placeholder="Tìm nhanh màn hình…"
+            aria-label="Từ khóa tìm nhanh màn hình"
+            className="w-full border-0 bg-transparent text-[0.9375rem] leading-[1.35] text-foreground placeholder:text-muted-foreground focus:outline-none"
           />
+          <kbd className="shrink-0 rounded border border-border bg-card px-1.5 py-0.5 font-mono text-xs leading-[1.3] font-semibold text-muted-foreground">
+            Ctrl K
+          </kbd>
         </div>
         <div className="max-h-72 overflow-y-auto p-1.5">
           {items.length ? (
@@ -111,18 +202,18 @@ export function QuickJump({project}: {project: string}) {
                   key={item.key || 'agenda'}
                   type="button"
                   onClick={() => navigateTo(item.key)}
-                  className="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs font-medium text-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+                  className="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left text-sm leading-[1.35] font-medium text-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
                 >
                   <span className="flex items-center gap-2.5 min-w-0">
                     <Icon className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
                     <span className="truncate">{item.label}</span>
                   </span>
-                  <span className="shrink-0 text-[10.5px] text-muted-foreground">{item.group}</span>
+                  <span className="shrink-0 text-xs leading-[1.3] text-muted-foreground">{item.group}</span>
                 </button>
               );
             })
           ) : (
-            <p className="py-6 text-center text-xs text-muted-foreground">Không tìm thấy màn hình phù hợp.</p>
+            <p className="py-6 text-center text-sm leading-[1.45] text-muted-foreground">Không tìm thấy màn hình phù hợp.</p>
           )}
         </div>
       </PopoverContent>

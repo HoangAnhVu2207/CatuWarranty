@@ -163,31 +163,47 @@ test('Thiếu bề rộng giữ tim tuyến và lý trình',async({page})=>{
 });
 
 for(const fallback of [
-  {name:'Hình học minh họa vẫn có danh sách lý trình',kind:'sample',notice:'Tuyến đang dùng hình học minh họa.'},
-  {name:'Gói hình học sai phiên bản vẫn đọc đúng bộ đoạn',kind:'version',notice:'Gói hình học không khớp tuyến và bộ đoạn đã chọn.'},
-  {name:'Thiếu WGS84 vẫn có danh sách lý trình',kind:'missing',notice:'Chưa có tọa độ WGS84.'},
+  {name:'Hình học minh họa vẫn có danh sách lý trình',kind:'sample',notice:'Hình học minh họa · Hệ tọa độ chưa xác thực',expectNoMap:true},
+  {name:'Gói hình học sai phiên bản vẫn đọc đúng bộ đoạn',kind:'version',notice:'Gói hình học không khớp tuyến và bộ đoạn đã chọn.',expectNoMap:false},
+  {name:'Thiếu WGS84 vẫn có danh sách lý trình',kind:'missing',notice:'Chưa có tọa độ WGS84.',expectNoMap:true},
 ]){
 test(fallback.name,async({page})=>{
+  const project=process.env.RG_SUP_GEOMETRY_PROJECT||'72f84201-c001-4000-8000-000000000001';
+  if(fallback.kind==='sample') await page.route('**/api/v1/projects/**/versions/**/geometry',async route=>{
+    const response=await route.fetch();
+    await route.fulfill({response,json:{...await response.json(),sampleOnly:true,crsStatus:'CANDIDATE'}});
+  });
   if(fallback.kind==='missing') await page.route('**/api/v1/projects/**/versions/**/geometry',async route=>{
     const response=await route.fetch();
-    await route.fulfill({response,json:{...await response.json(),sampleOnly:false,wgs84Centerline:undefined}});
+    await route.fulfill({response,json:{...await response.json(),sampleOnly:false,crsStatus:null,wgs84Centerline:undefined}});
+  });
+  let fallbackDetailHits=0;
+  await page.route('**/api/v1/projects/**/versions/**/segment-sets/*',async route=>{
+    fallbackDetailHits+=1;
+    await route.continue();
   });
   await page.route('**/api/v1/projects/**/geometry-package?*',async route=>{
     const response=await route.fetch();
     const packet=await response.json();
-    if(fallback.kind==='sample') packet.route.sampleOnly=true;
+    if(fallback.kind==='sample'){
+      packet.route.sampleOnly=true;
+      packet.route.crsStatus='CANDIDATE';
+    }
     if(fallback.kind==='version') packet.route.routeVersionId='00000000-0000-0000-0000-000000000000';
     if(fallback.kind==='missing'){
       packet.route.sampleOnly=false;
+      packet.route.crsStatus=null;
       delete packet.route.wgs84Centerline;
       for(const segment of packet.segmentSet.segments) delete segment.wgs84Geometry;
     }
     await route.fulfill({response,json:packet});
   });
-  await openWorkspace(page,process.env.RG_SUP_GEOMETRY_PROJECT);
-  await openModule(page,'Tuyến & Bản đồ 180°','Bản đồ & Hiện trường');
-  await expect(page.getByText(fallback.notice,{exact:true})).toBeVisible();
-  await expect(page.getByRole('region',{name:'Bản đồ tim tuyến và đoạn đường'})).toHaveCount(0);
+  await openSupervisor(page);
+  await page.goto('/#/'+project+'/geometry');
+  await expect(page.getByRole('heading',{name:'Tuyến & Phạm vi bảo hành'})).toBeVisible({timeout:15000});
+  await expect(page.getByText(fallback.notice,{exact:true})).toBeVisible({timeout:15000});
+  if(fallback.expectNoMap) await expect(page.getByRole('region',{name:'Bản đồ tim tuyến và đoạn đường'})).toHaveCount(0);
+  if(fallback.kind==='version') expect(fallbackDetailHits).toBeGreaterThanOrEqual(1);
   const segment=page.getByRole('button',{name:/^Đoạn 1 ·/});
   await segment.click();
   await expect(segment).toHaveAttribute('aria-pressed','true');

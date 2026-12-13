@@ -1,0 +1,504 @@
+.pmDefectsPage {
+  width: 100%;
+  min-width: 0;
+  gap: 18px;
+
+  .rgPageHeader {
+    min-width: 0;
+    flex-wrap: wrap;
+    gap: 12px 16px;
+  }
+
+  .rgKpiStrip {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+    gap: 14px;
+  }
+
+  .rgTableScroll {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+
+  button.primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 38px;
+    padding: 0 14px;
+    border-radius: 9px;
+    border: 1px solid #9a3412;
+    background: #c2410c;
+    color: #ffffff;
+    font-size: 0.875rem;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+
+    &:hover:not(:disabled) {
+      background: #9a3412;
+    }
+
+    &:focus-visible {
+      outline: 2px solid #9a3412;
+      outline-offset: 2px;
+    }
+  }
+}
+
+.pmDefectsRefreshBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  white-space: nowrap;
+}
+
+.pmDefectsSection {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.pmDefectsToolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  min-width: 0;
+}
+
+.pmDefectsFilter {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--rg-muted, #57534e);
+  min-width: 0;
+
+  > span {
+    white-space: nowrap;
+  }
+
+  select {
+    min-height: 38px;
+    max-width: 100%;
+  }
+}
+
+.pmDefectsTableBlock {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.pmDefectTypeCell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+
+  strong {
+    font-size: 0.9rem;
+    color: var(--rg-ink, #292524);
+  }
+
+  small {
+    font-size: 0.78rem;
+    color: var(--rg-muted, #57534e);
+  }
+}
+
+.pmDefectRowBtn {
+  min-height: 32px;
+  padding: 0 12px;
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+
+.pmDefectNum {
+  font-family: var(--rg-font-data, 'IBM Plex Mono', monospace);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.pmDefectMuted {
+  color: var(--rg-muted, #57534e);
+  font-size: 0.84rem;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.pmDefectsPager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 14px;
+  border: 1px solid var(--rg-border, #e7dfd5);
+  border-radius: 12px;
+  background: var(--rg-surface, #ffffff);
+}
+
+.pmDefectsPagerActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pmDefectDetailCard {
+  display: grid;
+  gap: 16px;
+  padding: 18px;
+  border: 1px solid var(--rg-border, #e7dfd5);
+  border-radius: 12px;
+  background: var(--rg-surface, #ffffff);
+  min-width: 0;
+}
+
+.pmDefectDetailHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  min-width: 0;
+
+  h2,
+  h3 {
+    margin: 0;
+    font-size: 1.05rem;
+  }
+}
+
+.pmDefectDetailTitle {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  min-width: 0;
+}
+
+.pmDefectDetailGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 14px;
+  min-width: 0;
+}
+
+.pmDefectSubCard {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+  padding: 16px;
+  border: 1px solid var(--rg-border, #e7dfd5);
+  border-radius: 10px;
+  background: var(--surface-soft, #faf7f2);
+  min-width: 0;
+
+  h3 {
+    margin: 0;
+    font-size: 0.95rem;
+    color: var(--rg-ink, #292524);
+  }
+}
+
+.pmDefectFacts {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) !important;
+  gap: 8px !important;
+  margin: 0;
+
+  > div {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 12px;
+    min-width: 0;
+  }
+
+  dt {
+    flex: 0 1 160px;
+    font-size: 0.85rem;
+    color: var(--rg-muted, #57534e);
+  }
+
+  dd {
+    flex: 1 1 160px;
+    min-width: 0;
+    font-size: 0.9rem;
+    color: var(--rg-ink, #292524);
+    overflow-wrap: anywhere;
+  }
+}
+
+.pmDefectSourceList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+
+  li {
+    padding: 10px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--rg-border, #e7dfd5);
+    background: var(--rg-surface, #ffffff);
+  }
+}
+
+.pmDefectSourceRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.pmDefectPubBanner {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid #a7f3d0;
+  background: #ecfdf5;
+  color: #065f46;
+}
+
+.pmDefectActionsArea {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.pmDefectActionButtons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+
+  button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 38px;
+    padding: 0 12px;
+    border-radius: 9px;
+    font-size: 0.875rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+}
+
+.pmDefectForm {
+  min-width: 0;
+
+  fieldset {
+    display: grid;
+    gap: 12px;
+    min-width: 0;
+    padding: 16px;
+    margin: 0;
+    border: 1px solid var(--rg-border, #e7dfd5);
+    border-radius: 10px;
+    background: var(--surface-soft, #faf7f2);
+  }
+
+  legend {
+    padding: 0 6px;
+    font-size: 0.95rem;
+    font-weight: 650;
+    color: var(--rg-ink, #292524);
+  }
+
+  label {
+    display: grid;
+    gap: 6px;
+    min-width: 0;
+    font-size: 0.875rem;
+    font-weight: 550;
+  }
+
+  input,
+  select,
+  textarea {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    font: inherit;
+  }
+}
+
+.pmDefectFormGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  gap: 12px;
+  min-width: 0;
+}
+
+.pmDefectFullSpan {
+  grid-column: 1 / -1;
+}
+
+.pmDefectEvidencePicker {
+  display: grid;
+  gap: 8px;
+
+  > span {
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+}
+
+.pmDefectEvidenceChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pmDefectEvidenceChip {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--rg-border, #e7dfd5);
+  background: var(--rg-surface, #ffffff);
+  font-size: 0.8125rem;
+  font-weight: 500 !important;
+  cursor: pointer;
+
+  input[type='checkbox'] {
+    width: auto;
+    min-height: auto;
+    margin: 0;
+  }
+}
+
+.pmDefectLookupForm {
+  label {
+    display: grid;
+    gap: 6px;
+    font-size: 0.875rem;
+    font-weight: 550;
+    min-width: 0;
+  }
+
+  input,
+  select {
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+}
+
+.pmDefectLookupFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.pmDefectCheckInline {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.875rem;
+  font-weight: 500 !important;
+  cursor: pointer;
+
+  input[type='checkbox'] {
+    width: auto;
+    min-height: auto;
+    margin: 0;
+  }
+}
+
+.pmDefectReasonTags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pmDefectTag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--rg-border, #e7dfd5);
+  background: var(--rg-surface, #ffffff);
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--rg-ink, #292524);
+}
+
+.pmDefectCurrentDecision {
+  display: grid;
+  gap: 10px;
+}
+
+.pmDefectSubmitRow {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pmDefectAlert {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #b91c1c;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.pmDefectStatus {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  color: #065f46;
+  font-size: 0.875rem;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+:root[data-theme='dark'] .pmDefectsPage {
+  .pmDefectDetailCard,
+  .pmDefectsPager,
+  .pmDefectSourceList li,
+  .pmDefectEvidenceChip,
+  .pmDefectTag {
+    background: var(--surface, #1c1917);
+  }
+
+  .pmDefectSubCard,
+  .pmDefectForm fieldset {
+    background: var(--surface-soft, #292524);
+  }
+
+  .pmDefectPubBanner,
+  .pmDefectStatus {
+    background: color-mix(in srgb, #10b981 16%, transparent);
+    border-color: color-mix(in srgb, #10b981 40%, transparent);
+    color: #6ee7b7;
+  }
+
+  .pmDefectAlert {
+    background: color-mix(in srgb, #dc2626 16%, transparent);
+    border-color: color-mix(in srgb, #dc2626 40%, transparent);
+    color: #fca5a5;
+  }
+}

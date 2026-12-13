@@ -1,4 +1,5 @@
 .supDashboard {
+  container-type: inline-size;
   gap: 18px;
 }
 
@@ -7,14 +8,15 @@
   align-items: center;
   gap: 7px;
   min-height: 40px;
-  padding: 0 16px;
+  padding: 8px 16px;
   border-radius: 10px;
-  background: var(--accent, #c2410c);
+  background: #b63c0a;
   color: #fff;
-  font-size: 13.5px;
-  font-weight: 650;
+  font-size: var(--rg-text-cta, 0.9375rem);
+  font-weight: 600;
+  line-height: var(--rg-leading-control, 1.35);
   text-decoration: none;
-  box-shadow: 0 1px 2px rgba(194, 65, 12, 0.25);
+  box-shadow: 0 1px 2px rgba(154, 52, 18, 0.25);
   transition: background-color 0.15s ease, transform 0.12s ease;
 
   &:hover {
@@ -28,12 +30,21 @@
 
 .supDashGrid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 330px;
+  grid-template-columns: minmax(0, 1fr);
   gap: 18px;
   align-items: start;
 }
 
-.supDashProjects {
+.supWorkspace .rgKpiMeta .supDashKpiSkeleton {
+  display: inline-block;
+  font-size: inherit;
+  width: 3ch;
+  height: 0.72em;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--muted) 18%, transparent);
+}
+
+.supWorkspace .supDashProjects {
   padding: 0;
   overflow: hidden;
   display: grid;
@@ -134,20 +145,33 @@
     border-color: var(--accent, #c2410c);
     background: var(--surface, #fff);
   }
+}
 
-  input {
-    border: 0;
+.liveWork .supDashboard .supDashSearch.inlineControl input[type='search'] {
+  min-width: 0;
+  min-height: 38px;
+  width: 100%;
+  padding: 0;
+  color: var(--ink);
+  font-size: 13.5px;
+
+  &, &:hover:not(:disabled), &:focus {
+    border: none;
     background: transparent;
-    min-height: 38px;
-    width: 100%;
-    outline: none;
-    color: var(--ink);
-    font-size: 13.5px;
+    box-shadow: none;
   }
 }
 
 .supDashEmptyWrap {
   padding: 28px 20px;
+}
+
+.supDashFilterNotice {
+  padding: 10px 20px;
+  margin: 0;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 13px;
 }
 
 /* ===== Executive List View (Default) ===== */
@@ -180,7 +204,7 @@
 
 .supDashRowTitleLine {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   gap: 8px;
   min-width: 0;
 
@@ -189,9 +213,8 @@
     font-size: 14.5px;
     font-weight: 680;
     line-height: 1.35;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    min-width: 0;
+    overflow-wrap: anywhere;
 
     a {
       color: var(--ink);
@@ -230,20 +253,30 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .supDashRowMetrics {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(84px, auto) minmax(210px, auto) minmax(86px, auto);
   align-items: center;
-  gap: 18px;
+  gap: 12px 16px;
 }
 
 .supDashMetricCell {
   display: grid;
   gap: 3px;
   justify-items: start;
+  min-width: 0;
 
-  > span {
+  .supStatus {
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  > span:first-child {
     font-size: 11px;
     font-weight: 600;
     text-transform: uppercase;
@@ -270,11 +303,13 @@
   gap: 6px;
 }
 
-.supDashIconLink {
+.supDashboard .supDashMenuBtn {
   display: inline-grid;
   place-items: center;
   width: 34px;
   height: 34px;
+  min-height: 34px;
+  padding: 0;
   border-radius: 8px;
   border: 1px solid var(--line);
   background: var(--surface, #fff);
@@ -298,7 +333,7 @@
   border-radius: 8px;
   border: 1px solid color-mix(in srgb, var(--accent, #c2410c) 30%, transparent);
   background: color-mix(in srgb, var(--accent, #c2410c) 8%, transparent);
-  color: var(--accent, #c2410c);
+  color: var(--accent-strong, #c2410c);
   font-size: 12.5px;
   font-weight: 680;
   text-decoration: none;
@@ -306,8 +341,8 @@
   transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
 
   &:hover {
-    background: var(--accent, #c2410c);
-    border-color: var(--accent, #c2410c);
+    background: var(--accent-strong, #c2410c);
+    border-color: var(--accent-strong, #c2410c);
     color: #fff;
   }
 }
@@ -315,13 +350,16 @@
 /* ===== Card Grid View ===== */
 .supDashCards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
   gap: 14px;
   padding: 16px 20px 20px;
 }
 
 .supDashCard {
   display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
   gap: 10px;
   padding: 16px;
   border-radius: 12px;
@@ -337,6 +375,7 @@
 
 .supDashCardHead {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
@@ -344,15 +383,30 @@
 
 .supDashCardTopMeta {
   display: inline-flex;
+  flex: 0 1 auto;
   align-items: center;
+  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
   gap: 6px;
 }
+
+.supDashCardTopMeta .supDashCodeBadge {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.supDashCardHead > .supStatus { flex-shrink: 0; }
+
+.supDashCardFoot { align-self: end; }
 
 .supDashCardTitle {
   margin: 0;
   font-size: 15.5px;
   font-weight: 700;
   line-height: 1.35;
+  overflow-wrap: anywhere;
 
   a {
     color: var(--ink);
@@ -412,15 +466,8 @@
   padding-top: 4px;
 }
 
-.supDashQuickIcons {
-  display: inline-flex;
-  gap: 6px;
-}
-
-/* ===== Vertical Timeline (Right Column) ===== */
+/* ===== Recent activity ===== */
 .supDashTimeline {
-  position: sticky;
-  top: 72px;
   padding: 16px 18px;
   display: grid;
   gap: 14px;
@@ -537,26 +584,14 @@
   margin-top: 1px;
 }
 
-@media (max-width: 1180px) {
-  .supDashGrid {
-    grid-template-columns: 1fr;
-  }
-  .supDashTimeline {
-    position: static;
-  }
-}
-
-@media (max-width: 820px) {
+@container (max-width: 740px) {
   .supDashRow {
     grid-template-columns: 1fr;
     gap: 10px;
   }
-  .supDashRowTitleLine h3 {
-    white-space: normal;
-  }
   .supDashRowMetrics {
-    flex-wrap: wrap;
-    gap: 10px 16px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr);
+    gap: 10px;
   }
   .supDashRowActions {
     justify-content: flex-end;

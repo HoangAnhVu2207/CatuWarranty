@@ -26,30 +26,36 @@ export interface MiniCalendarProps {
   activeWeekStart: number;
   /** UTC midnight stamp of today (VN time) */
   todayStamp: number;
+  /** Optional UTC midnight stamp of the explicitly selected date */
+  selectedDateStamp?: number;
   /** Set of UTC midnight stamps that have scheduled events */
   eventDayStamps: Set<number>;
   /** Called with the Monday UTC stamp of the week containing the clicked day */
-  onSelectWeek: (mondayStamp: number) => void;
+  onSelectWeek?: (mondayStamp: number) => void;
+  /** Called with both exact day stamp and its Monday UTC stamp */
+  onSelectDate?: (dayStamp: number, mondayStamp: number) => void;
   className?: string;
 }
 
 export function MiniCalendar({
   activeWeekStart,
   todayStamp,
+  selectedDateStamp,
   eventDayStamps,
   onSelectWeek,
+  onSelectDate,
   className,
 }: MiniCalendarProps) {
-  const activeMid = new Date(activeWeekStart + 3 * DAY_MS);
-  const [view, setView] = useState(() => ({
-    year: activeMid.getUTCFullYear(),
-    month: activeMid.getUTCMonth(),
-  }));
+  const anchorStamp = selectedDateStamp ?? activeWeekStart + 3 * DAY_MS;
+  const [view, setView] = useState(() => {
+    const d = new Date(anchorStamp);
+    return {year: d.getUTCFullYear(), month: d.getUTCMonth()};
+  });
 
   useEffect(() => {
-    const mid = new Date(activeWeekStart + 3 * DAY_MS);
-    setView({year: mid.getUTCFullYear(), month: mid.getUTCMonth()});
-  }, [activeWeekStart]);
+    const d = new Date(anchorStamp);
+    setView({year: d.getUTCFullYear(), month: d.getUTCMonth()});
+  }, [anchorStamp]);
 
   const cells = useMemo(() => {
     const first = utcDayStamp(view.year, view.month, 1);
@@ -62,13 +68,14 @@ export function MiniCalendar({
         day: d.getUTCDate(),
         inMonth: d.getUTCMonth() === view.month,
         isToday: stamp === todayStamp,
+        isSelected: selectedDateStamp !== undefined && stamp === selectedDateStamp,
         inActiveWeek: stamp >= activeWeekStart && stamp < activeWeekStart + 7 * DAY_MS,
         isWeekStart: stamp === activeWeekStart,
         isWeekEnd: stamp === activeWeekStart + 6 * DAY_MS,
         hasEvents: eventDayStamps.has(stamp),
       };
     });
-  }, [view.year, view.month, todayStamp, activeWeekStart, eventDayStamps]);
+  }, [view.year, view.month, todayStamp, selectedDateStamp, activeWeekStart, eventDayStamps]);
 
   function shiftMonth(delta: number) {
     setView(prev => {
@@ -114,7 +121,13 @@ export function MiniCalendar({
           <button
             key={cell.stamp}
             type="button"
-            onClick={() => onSelectWeek(mondayOfStamp(cell.stamp))}
+            aria-pressed={cell.isSelected}
+            data-selected={cell.isSelected ? 'true' : undefined}
+            onClick={() => {
+              const mon = mondayOfStamp(cell.stamp);
+              onSelectDate?.(cell.stamp, mon);
+              onSelectWeek?.(mon);
+            }}
             className={cn(
               'relative mx-auto flex h-8 w-full flex-col items-center justify-center text-xs tabular-nums transition-colors',
               cell.inActiveWeek && 'bg-accent/80',
@@ -128,6 +141,7 @@ export function MiniCalendar({
               className={cn(
                 'grid h-6 w-6 place-items-center rounded-full transition-colors',
                 cell.isToday && 'bg-primary font-bold text-primary-foreground shadow-xs',
+                cell.isSelected && !cell.isToday && 'ring-2 ring-primary bg-card font-bold text-primary',
               )}
             >
               {cell.day}

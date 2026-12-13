@@ -1,0 +1,352 @@
+.pmWorkspace .pmFieldList {
+  width: 100%;
+  min-width: 0;
+  gap: 20px;
+
+  .rgPageHeader {
+    min-width: 0;
+    flex-wrap: wrap;
+    gap: 12px 16px;
+  }
+
+  .rgPageHeaderCopy {
+    min-width: 0;
+    flex: 1 1 320px;
+
+    p {
+      overflow-wrap: anywhere;
+    }
+  }
+
+  .rgPageHeaderActions {
+    flex-wrap: wrap;
+  }
+
+  .rgKpiStrip {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+    gap: 14px;
+  }
+
+  .rgKpiCard {
+    background: var(--rg-surface, #ffffff);
+    border: 1px solid var(--rg-border, #e7dfd5);
+    border-radius: 14px;
+    padding: 16px 18px;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .rgKpiMeta {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+
+    > span {
+      font-size: var(--rg-text-label);
+      line-height: var(--rg-leading-control);
+      font-weight: 600;
+      color: var(--rg-muted, #57534e);
+    }
+
+    > strong {
+      font-family: var(--rg-font-data, 'IBM Plex Mono', monospace);
+      font-size: var(--rg-text-kpi);
+      line-height: var(--rg-leading-kpi);
+      font-weight: 700;
+      color: var(--rg-ink, #292524);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.02em;
+
+      .pmFieldKpiNum {
+        display: block;
+        font-family: var(--rg-font-data, 'IBM Plex Mono', monospace);
+        font-size: inherit;
+        line-height: inherit;
+        font-weight: 700;
+        color: inherit;
+        font-variant-numeric: tabular-nums;
+        letter-spacing: -0.02em;
+      }
+
+      .pmFieldKpiText {
+        display: block;
+        font-family: var(--rg-font-ui);
+        font-size: var(--rg-text-title);
+        line-height: var(--rg-leading-control);
+        font-weight: 600;
+        letter-spacing: 0;
+        color: inherit;
+      }
+    }
+
+    > small {
+      font-size: var(--rg-text-meta);
+      line-height: 1.4;
+      color: var(--rg-muted, #57534e);
+    }
+  }
+
+  /* Scoped table fit for 1280×800 without altering shared DataTable.scss */
+  .rgTableScroll {
+    max-width: 100%;
+    overflow-x: auto;
+  }
+
+  .rgTable {
+    th {
+      white-space: normal;
+      text-wrap: balance;
+      padding: 11px 10px;
+    }
+
+    td {
+      padding: 12px 10px;
+      vertical-align: middle;
+    }
+  }
+}
+
+.pmFieldProjectName {
+  font-weight: 600;
+  color: var(--rg-ink, #292524);
+  overflow-wrap: anywhere;
+}
+
+.pmFieldToolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.pmFieldControls {
+  display: flex;
+  align-items: center;
+  gap: 10px 12px;
+  flex-wrap: wrap;
+  flex: 1 1 auto;
+  min-width: 0;
+
+  > * {
+    margin: 0;
+  }
+}
+
+.pmFieldSearchForm {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 260px;
+  min-width: 0;
+  max-width: 420px;
+
+  .rgArcSearchWrap {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
+  }
+
+  input[type='search'],
+  input[type='text'] {
+    box-sizing: border-box;
+    min-height: 40px;
+    height: 40px;
+    min-width: 0;
+    width: 100%;
+    margin: 0;
+  }
+}
+
+.pmFieldSearchSubmit {
+  box-sizing: border-box;
+  min-height: 40px;
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 9px;
+  border: 1px solid #9a3412;
+  background: #c2410c;
+  color: #ffffff;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background-color 120ms ease;
+
+  &:hover {
+    background: #9a3412;
+  }
+
+  &:focus-visible {
+    outline: 2px solid #9a3412;
+    outline-offset: 2px;
+  }
+}
+
+.pmFieldSelect {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--rg-muted, #57534e);
+  min-width: 0;
+  margin: 0;
+
+  > span {
+    white-space: nowrap;
+  }
+
+  select {
+    box-sizing: border-box;
+    min-height: 40px;
+    height: 40px;
+    padding: 0 12px;
+    border-radius: 9px;
+    border: 1px solid var(--rg-border, #e7dfd5);
+    background: var(--rg-surface, #ffffff);
+    color: var(--rg-ink, #292524);
+    font-size: 0.875rem;
+    font-weight: 500;
+    max-width: 100%;
+    margin: 0;
+  }
+}
+
+.pmFieldResetBtn {
+  box-sizing: border-box;
+  min-height: 40px;
+  height: 40px;
+  padding: 0 14px;
+  white-space: nowrap;
+  margin: 0;
+}
+
+.pmFieldRefreshBtn {
+  min-height: 36px;
+  white-space: nowrap;
+}
+
+.pmFieldPanel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.pmFieldCodeCell {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.pmFieldPurposeCell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.pmFieldPurposeTitle {
+  font-weight: 600;
+  font-size: 0.9rem;
+  color: var(--rg-ink, #292524);
+  overflow-wrap: anywhere;
+}
+
+.pmFieldScopeTag {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  max-width: 100%;
+  border: 1px solid var(--rg-border, #e7dfd5);
+  background: var(--surface-soft, #faf7f2);
+  color: var(--rg-muted, #57534e);
+
+  &.isRepair {
+    border-color: #fed7aa;
+    background: #fff7ed;
+    color: #9a3412;
+  }
+}
+
+.pmFieldStatusCell,
+.pmFieldDueCell {
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.pmFieldProgressCell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+  min-width: 0;
+}
+
+.pmFieldAssignee {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  font-size: 0.8125rem;
+  color: var(--rg-muted, #57534e);
+}
+
+.pmFieldMuted {
+  color: var(--rg-muted, #57534e);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+
+.pmFieldPager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  border: 1px solid var(--rg-border, #e7dfd5);
+  border-radius: 12px;
+  background: var(--rg-surface, #ffffff);
+}
+
+.pmFieldPagerMeta {
+  font-size: 0.875rem;
+  color: var(--rg-muted, #57534e);
+}
+
+.pmFieldPagerActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pmFieldSearchSubmit {
+    transition: none;
+  }
+}
+
+:root[data-theme='dark'] .pmWorkspace .pmFieldList {
+  .pmFieldScopeTag.isRepair {
+    background: color-mix(in srgb, var(--accent, #ea580c) 18%, transparent);
+    border-color: color-mix(in srgb, var(--accent, #ea580c) 40%, transparent);
+    color: #fdba74;
+  }
+}

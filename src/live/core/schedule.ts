@@ -4,7 +4,7 @@ export type Task={id:string,projectId:string,status:string,planId?:string,operat
 export type Occurrence={id:string,plannedStartAt:string,plannedEndAt?:string,surveyPlanId?:string,status:string,version?:string};
 export type Plan={id:string,projectId:string,plannedAt:string,status:string,surveyType?:string,occurrences?:Occurrence[]};
 export type Dataset={id:string,versionNo:number,integrityStatus:string,submittedAt?:string};
-export type Event={id:string,at:string,label:string,href:string,kind:'survey'|'field',status?:string,code?:string};
+export type Event={id:string,at:string,dueAt?:string,label:string,href:string,kind:'survey'|'field'|'plan',status?:string,code?:string};
 export function projectRoot(id:string){return '/projects/'+encodeURIComponent(id);}
 export const projects=(signal:AbortSignal)=>pages<Project>('/projects',signal);
 export const surveys=(id:string,signal:AbortSignal)=>pages<Task>(projectRoot(id)+'/survey-tasks',signal);
@@ -24,15 +24,15 @@ export function schedule(project:string,plans:Plan[],tasks:Task[],fields:Task[])
    const occurrences=plan.occurrences?.length?plan.occurrences:children.has(plan.id)?[]:[{id:plan.id,plannedStartAt:plan.plannedAt,surveyPlanId:plan.id,status:plan.status}];
    for(const o of occurrences){
      const assigned=tasks.filter(t=>t.planId===(o.surveyPlanId || o.id));
-     if(assigned.length){for(const task of assigned)results.set(task.id,{id:task.id,at:o.plannedStartAt,label:taskLabel(task),href:'#/'+project+'/survey/'+task.id,kind:'survey',status:task.status,code:task.id.slice(0,4)});}
+     if(assigned.length){for(const task of assigned)results.set(task.id,{id:task.id,at:o.plannedStartAt,dueAt:task.dueAt,label:taskLabel(task),href:'#/'+project+'/survey/'+task.id,kind:'survey',status:task.status,code:task.id.slice(0,4)});}
      else {
        const href='#/'+project+'/plan/'+plan.id+(plan.occurrences?.length?'/'+o.id:'');
-       results.set(o.id,{id:o.id,at:o.plannedStartAt,label:'Kế hoạch bay',href,kind:'survey',status:o.status,code:o.id.slice(0,4)});
+       results.set(o.id,{id:o.id,at:o.plannedStartAt,label:'Kế hoạch bay',href,kind:'plan',status:o.status,code:o.id.slice(0,4)});
      }
    }
  }
- for(const task of tasks)if(task.dueAt&&!results.has(task.id))results.set(task.id,{id:task.id,at:task.dueAt,label:'Hạn nộp khảo sát',href:'#/'+project+'/survey/'+task.id,kind:'survey',status:task.status,code:task.id.slice(0,4)});
- for(const task of fields)if(task.dueAt)results.set(task.id,{id:task.id,at:task.dueAt,label:'Hạn đo đạc',href:'#/'+project+'/field/'+task.id,kind:'field',status:task.status,code:task.id.slice(0,4)});
+ for(const task of tasks)if(task.dueAt&&!results.has(task.id))results.set(task.id,{id:task.id,at:task.dueAt,dueAt:task.dueAt,label:'Hạn nộp khảo sát',href:'#/'+project+'/survey/'+task.id,kind:'survey',status:task.status,code:task.id.slice(0,4)});
+ for(const task of fields)if(task.dueAt)results.set(task.id,{id:task.id,at:task.dueAt,dueAt:task.dueAt,label:'Hạn đo đạc',href:'#/'+project+'/field/'+task.id,kind:'field',status:task.status,code:task.id.slice(0,4)});
  return Array.from(results.values()).sort((a,b)=>Date.parse(a.at)-Date.parse(b.at));
 }
 export const day=86400000;

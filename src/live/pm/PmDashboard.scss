@@ -1,0 +1,367 @@
+.pmDashboard {
+  container-type: inline-size;
+  gap: 18px;
+}
+
+.pmWorkspace .rgKpiCard strong,
+.pmWorkspace .rgKpiValue {
+  font-family: var(--rg-font-data, 'IBM Plex Mono', monospace);
+  font-variant-numeric: tabular-nums;
+}
+
+.pmWorkspace .pmDashRowTitleLine a:focus-visible,
+.pmWorkspace .pmDashCardTitle a:focus-visible,
+.pmWorkspace .pmDashViewToggle button:focus-visible,
+.pmWorkspace .pmDashSearch:focus-within {
+  outline: 2px solid var(--accent, #c2410c);
+  outline-offset: 2px;
+}
+
+.pmWorkspace .rgKpiMeta .pmDashKpiSkeleton {
+  display: inline-block;
+  font-size: inherit;
+  width: 3ch;
+  height: 0.72em;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--muted) 18%, transparent);
+}
+
+.pmWorkspace .pmDashProjects {
+  padding: 0;
+  overflow: hidden;
+  display: grid;
+}
+
+.pmDashToolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px 12px;
+}
+
+.pmDashToolbarLeft {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+
+  h2 {
+    margin: 0;
+    font-size: var(--rg-text-title);
+    line-height: var(--rg-leading-display);
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+}
+
+.pmDashCountPill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent, #c2410c) 11%, transparent);
+  color: var(--accent, #c2410c);
+  font-size: 12px;
+  font-weight: 700;
+  font-family: var(--rg-font-data, 'IBM Plex Mono', monospace);
+  font-variant-numeric: tabular-nums;
+}
+
+.pmDashToolbarRight {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.pmDashViewToggle {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: var(--bg-soft, #f7f4ef);
+
+  button {
+    display: inline-grid;
+    place-items: center;
+    width: 32px;
+    height: 30px;
+    min-height: 30px;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    transition: background-color 0.14s ease, color 0.14s ease;
+
+    &:hover {
+      color: var(--ink);
+    }
+
+    &.isActive {
+      background: var(--surface, #fff);
+      color: var(--accent, #c2410c);
+      box-shadow: 0 1px 2px rgba(28, 25, 23, 0.08);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pmDashViewToggle button {
+    transition: none;
+  }
+}
+
+.pmDashSearchRow {
+  padding: 0 20px 14px;
+}
+
+.pmDashSearch {
+  width: 100%;
+  max-width: 480px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  min-height: 38px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: var(--surface, #fff);
+
+  input {
+    width: 100%;
+    border: 0;
+    background: transparent;
+    color: var(--ink);
+    font-size: var(--rg-text-body);
+    line-height: var(--rg-leading-control);
+    outline: none;
+  }
+}
+
+.pmDashNotice {
+  margin: 0 20px 12px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.pmDashStateWrap {
+  padding: 20px;
+}
+
+.pmDashList {
+  display: grid;
+  border-top: 1px solid var(--line);
+}
+
+.pmDashRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: center;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--line);
+
+  &:last-child {
+    border-bottom: 0;
+  }
+}
+
+.pmDashRowMain {
+  display: grid;
+  flex: 3 1 20rem;
+  gap: 6px;
+  min-width: 0;
+}
+
+.pmDashRowTitleLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+
+  h3 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.35;
+    min-width: 0;
+    overflow-wrap: anywhere;
+
+    a {
+      color: var(--ink);
+      text-decoration: none;
+
+      &:hover {
+        color: var(--accent, #c2410c);
+        text-decoration: underline;
+      }
+    }
+  }
+}
+
+.pmDashCodeBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--bg-soft, #f7f4ef);
+  border: 1px solid var(--line);
+  font-family: var(--rg-font-data, 'IBM Plex Mono', monospace);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.pmDashRowSub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.pmDashMetaItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+
+.pmDashRowMetrics {
+  display: flex;
+  flex: 2 1 24rem;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: start;
+  min-width: 0;
+}
+
+.pmDashMetricCell {
+  display: grid;
+  flex: 1 1 6rem;
+  gap: 4px;
+  justify-items: start;
+  min-width: 0;
+  overflow-wrap: anywhere;
+
+  &.pmDashWarrantyMetric {
+    flex: 1.6 1 10.5rem;
+  }
+
+  > span:not(.supStatus) {
+    font-size: var(--rg-text-meta);
+    color: var(--muted);
+  }
+
+  > strong {
+    font-size: 14px;
+    font-weight: 600;
+    font-family: var(--rg-font-data, 'IBM Plex Mono', monospace);
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.pmDashMuted {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.pmDashCards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 16px;
+  padding: 16px 20px 20px;
+  border-top: 1px solid var(--line);
+}
+
+.pmDashCard {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface, #fff);
+  min-width: 0;
+}
+
+.pmDashCardHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pmDashCardTopMeta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pmDashCardTitle {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+
+  a {
+    color: var(--ink);
+    text-decoration: none;
+
+    &:hover {
+      color: var(--accent, #c2410c);
+      text-decoration: underline;
+    }
+  }
+}
+
+.pmDashCardSub {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--muted);
+
+  span {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    overflow-wrap: anywhere;
+  }
+}
+
+.pmDashCardStats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+
+  > div {
+    display: grid;
+    gap: 4px;
+
+    > span {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    > strong {
+      font-size: 14px;
+      font-weight: 600;
+      font-family: var(--rg-font-data, 'IBM Plex Mono', monospace);
+      font-variant-numeric: tabular-nums;
+    }
+  }
+}

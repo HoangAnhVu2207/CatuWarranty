@@ -39,6 +39,83 @@ function eligible(reasons: string[] = [], sourceMapping = 'CONFIRMED') {
   };
 }
 
+for (const [width, height] of [[1280, 800], [1440, 900]]) {
+  test(`Cấp bách ở ${width}: kiểm tra điều kiện và quyền xem phân công`, async ({page}) => {
+    await page.setViewportSize({width, height});
+    let state = 'ReadyToAssign';
+    let eligibilityStatus = 409;
+    let eligibilityReads = 0;
+    let assignmentReads = 0;
+    let directoryReads = 0;
+    const correlationId = 'f50333b6-dced-4b76-a7c4-a2819dfe4ce1';
+    await page.route('**/api/**', async route => {
+      const path = new URL(route.request().url()).pathname;
+      if (path === '/api/preview-config') return json(route, {
+        environment: 'docker', capabilities: {manageNotificationSupervisor: true, manageUrgentDuties: true},
+      });
+      if (path === '/api/v1/auth/web/session') return json(route, {
+        user: {id: firstDecision, displayName: 'Giám sát thử nghiệm', role: 'SUPERVISOR'},
+      });
+      if (path === '/api/v1/projects') return json(route, {items: [{projectId: project, name: 'Đường Kênh Đông'}]});
+      if (path === '/api/v1/users') {
+        directoryReads++;
+        return json(route, {items: [{id: firstDecision, displayName: 'Giám sát thử nghiệm'}]});
+      }
+      if (path.endsWith('/receiving-requests')) return json(route, {items: [{
+        id: correction, kind: 'CrewSupplement', responsibleRole: 'RepairCrew', responsibleActorId: latestDecision,
+      }]});
+      if (path === root) return json(route, {items: [{id: packet}]});
+      if (path === itemsPath) return json(route, {items: [item(fast, state)]});
+      if (path === pathFor(fast) + '/eligibility') {
+        eligibilityReads++;
+        if (eligibilityStatus === 200) return json(route, eligible());
+        return json(route, {
+          code: eligibilityStatus === 409 ? 'repair_binding_not_current' : 'access_forbidden', correlationId,
+        }, eligibilityStatus);
+      }
+      if (path === pathFor(fast) + '/notification-supervisor') {
+        assignmentReads++;
+        return json(route, {code: 'access_forbidden', correlationId}, 403);
+      }
+      await json(route, {items: []});
+    });
+
+    await page.goto('/#/' + project + '/urgent');
+    const card = page.locator('.urgentItemCard').first();
+    await card.getByRole('button', {name: 'Kiểm tra điều kiện'}).click();
+    await expect(card.getByText(/Chưa có phân công đội sửa chữa hiện hành/)).toBeVisible();
+    expect(eligibilityReads).toBe(0);
+    await card.getByRole('button', {name: 'Giám sát cảnh báo'}).click();
+    await expect(card.getByText(/Quản lý dự án phụ trách phân công/)).toBeVisible();
+    await expect(card.getByRole('combobox')).toHaveCount(0);
+    await expect(card.getByRole('button', {name: 'Cập nhật phân công'})).toHaveCount(0);
+    expect(assignmentReads).toBe(0);
+
+    state = 'Assigned';
+    await page.reload();
+    await card.getByRole('button', {name: 'Kiểm tra điều kiện'}).click();
+    await expect(card.getByText(/Chưa có phân công đội sửa chữa hiện hành/)).toBeVisible();
+    expect(eligibilityReads).toBe(1);
+    eligibilityStatus = 403;
+    await card.getByRole('button', {name: 'Kiểm tra điều kiện'}).click();
+    await expect(card.getByText(/Bạn không có quyền thực hiện thao tác này/)).toBeVisible();
+    await expect(card).not.toContainText(/HTTP [45]\d\d|repair_binding_not_current|access_forbidden/);
+    await expect(card).not.toContainText(correlationId);
+
+    eligibilityStatus = 200;
+    await card.getByRole('button', {name: 'Kiểm tra điều kiện'}).click();
+    await expect(card.getByText('Đủ điều kiện xử lý cấp bách', {exact: true})).toBeVisible();
+    await expect(card.getByText('Hạn thi công:')).toBeVisible();
+    expect(eligibilityReads).toBe(3);
+
+    await page.getByRole('tab', {name: /Chờ tiếp nhận/}).click();
+    await expect(card.getByText(/Yêu cầu này do Đội sửa chữa tiếp nhận/)).toBeVisible();
+    await expect(card.getByRole('button', {name: /Xác nhận tiếp nhận|Chỉ định xử lý/})).toHaveCount(0);
+    await expect(card.getByRole('combobox')).toHaveCount(0);
+    expect(directoryReads).toBe(0);
+  });
+}
+
 async function mockRepairs(page: Page, handler: (route: Route, pathname: string) => Promise<void>, writable = true) {
   await page.route('**/api/**', async route => {
     const path = new URL(route.request().url()).pathname;

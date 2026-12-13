@@ -13,6 +13,13 @@
   gap: 8px;
 }
 
+@media (max-width: 520px) {
+  .modelValPage .rgTabBar {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+}
+
 .modelValKpiGrid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -35,9 +42,9 @@
   }
 }
 
-.modelValKpi span { font-size: 0.82rem; font-weight: 600; color: var(--muted); }
-.modelValKpi strong { font-size: 1.5rem; font-weight: 760; font-variant-numeric: tabular-nums; color: var(--ink); }
-.modelValKpi small { font-size: 0.78rem; color: var(--muted); }
+.modelValKpi span { font-size: var(--rg-text-label); line-height: var(--rg-leading-control); font-weight: 600; color: var(--muted); }
+.modelValKpi strong { font-size: var(--rg-text-kpi); line-height: var(--rg-leading-kpi); font-weight: 760; font-variant-numeric: tabular-nums; color: var(--ink); }
+.modelValKpi small { font-size: var(--rg-text-meta); color: var(--muted); }
 
 .modelValSectionHead {
   display: flex;
@@ -66,7 +73,8 @@
 .modelValTable {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.86rem;
+  font-size: var(--rg-text-table);
+  line-height: var(--rg-leading-table);
 }
 
 .modelValTable th,
@@ -78,7 +86,8 @@
 }
 
 .modelValTable th {
-  font-size: 0.76rem;
+  font-size: var(--rg-text-meta);
+  line-height: var(--rg-leading-table-head);
   font-weight: 720;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -101,4 +110,51 @@
 
 @media (max-width: 1024px) {
   .modelValKpiGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.modelValAvailNotice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 13px;
+  border-radius: 10px;
+  background: color-mix(in srgb, #d97706 10%, var(--surface, #fff));
+  border: 1px solid color-mix(in srgb, #d97706 30%, transparent);
+  color: #92400e;
+  font-size: 13px;
+}
+
+.modelValResultList {
+  display: grid;
+  gap: 10px;
+}
+
+.modelValResultCard {
+  display: grid;
+  gap: 8px;
+  padding: 13px 15px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface, #fff);
+}
+
+.modelValResultHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.modelValResultFacts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  font-size: 13.5px;
+  color: var(--muted);
+}
+
+.modelValResultFacts b {
+  color: var(--ink);
 }

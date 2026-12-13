@@ -1,8 +1,9 @@
-import {lazy, Suspense, useMemo, useRef, useState, type FormEvent} from 'react';
+import {lazy, Suspense, useLayoutEffect, useMemo, useRef, useState, type FormEvent} from 'react';
 import {AlertTriangle, ArrowRight, ImageOff, Layers, MapPinned, MessageSquare, X} from 'lucide-react';
 import SegmentedControl from '@/components/arc/segmented-control/segmented-control';
 import {pages, request, writeJson} from '../core/http';
 import {useResource} from '../core/resource';
+import {scrollToTarget} from '../core/scrollToTarget';
 import {EmptyState, ResourceState} from '../shared/ResourceState/ResourceState';
 import {ShortId, StatusPill} from '../shared/RecordMeta/RecordMeta';
 import {LockHint} from '../shared/LockHint/LockHint';
@@ -18,10 +19,11 @@ import {
   type RoutingCandidates, type RoutingDecision, type RoutingReply,
 } from './cases.api';
 import {EvidenceDialog} from '../../components/EvidenceDialog/EvidenceDialog';
+import {RecordPreview} from '../shared/RecordPreview/RecordPreview';
 import '../shared/RecordMeta/Records.scss';
 import './Cases.scss';
 
-const RouteMap = lazy(() => import('../shared/RouteMap/RouteMap'));
+import RouteMap from '../shared/RouteMap/RouteMap';
 
 const caseStatuses: Record<string,string> = {
   UNASSIGNED:'Chưa gán dự án', OPEN:'Đang xác minh', AWAITING_EVIDENCE:'Chờ minh chứng',
@@ -45,8 +47,22 @@ const distance = new Intl.NumberFormat('vi-VN', {maximumFractionDigits:1});
 const sameSource = (first:EvidenceSource,second:EvidenceSource) =>
   first.reportId === second.reportId && (first.evidenceId ?? null) === (second.evidenceId ?? null);
 
-export default function Cases({project, caseId}: {project:string; caseId?:string}) {
-  const [waiting, setWaiting] = useState(false);
+export default function Cases({
+  project,
+  caseId,
+  queryString = '',
+  onQueryChange,
+}: {
+  project: string;
+  caseId?: string;
+  queryString?: string;
+  onQueryChange?: (query: string) => void;
+}) {
+  const [waiting, setWaitingState] = useState(() => new URLSearchParams(queryString).get('scope') === 'unassigned');
+  function setWaiting(value: boolean) {
+    setWaitingState(value);
+    onQueryChange?.(value ? 'scope=unassigned' : '');
+  }
   return caseId
     ? <CaseDetail key={caseId} id={caseId} project={project}/>
     : <CaseList project={project} waiting={waiting} setWaiting={setWaiting}/>;
@@ -113,21 +129,12 @@ function CaseList({project, waiting, setWaiting}: {project:string; waiting:boole
       mobileMeta: true,
       render: row => <ShortId value={row.id} label="mã hồ sơ" disambiguate={dupIds} compact/>,
     },
-    {
-      key: 'action',
-      header: 'Thao tác',
-      width: '130px',
-      align: 'right',
-      render: row => <a className="secondary recordLink" href={workspaceHref(project,'cases/'+row.id)}>
-        Mở hồ sơ <ArrowRight size={15} aria-hidden="true"/>
-      </a>,
-    },
   ];
 
-  return <section className="stack cases">
+  return <section className="stack cases" data-case-scope={waiting ? 'unassigned' : 'project'}>
     <header className="supFeatureTitle">
       <h1>Phản ánh</h1>
-      {state.data && <p>{state.data.length} hồ sơ</p>}
+      {state.data && <p>{state.data.length} hồ sơ · {waiting ? 'Chưa gán dự án' : 'Trong dự án'}</p>}
     </header>
     <SegmentedControl
       value={waiting ? 'unassigned' : 'project'}
@@ -137,6 +144,11 @@ function CaseList({project, waiting, setWaiting}: {project:string; waiting:boole
         {value: 'unassigned', label: 'Chưa gán dự án'},
       ]}
     />
+    <p className="caseScopeHint" role="status">
+      {waiting
+        ? 'Phạm vi đang xem: Chưa gán dự án — hiển thị phản ánh chưa phân bổ để tiếp nhận vào dự án hiện tại.'
+        : 'Phạm vi đang xem: Trong dự án — chỉ hiển thị các hồ sơ phản ánh thuộc dự án đang chọn.'}
+    </p>
     <ResourceState state={state} loading="Đang tải hồ sơ phản ánh…"/>
     {state.data?.length === 0 && <EmptyState title={waiting ? 'Chưa có hồ sơ chờ gán dự án.' : 'Chưa có hồ sơ phản ánh trong dự án.'}/>}
     {state.data && state.data.length > 0 && <DataTable
@@ -240,13 +252,57 @@ function CaseDetail({id, project}: {id:string; project:string}) {
 
   const historyRows = historyOverride ?? history.data;
   const companySegments = companyMap.data?.segments ?? [];
+  const companyMapLoading = companyMap.data === undefined && !companyMap.error;
+  const companyMapForbidden = companyMap.statusCode === 403;
+  const mapDataPending = companyMapLoading || (routeGeom.data === undefined && !routeGeom.error);
   const hasMapContent = Boolean(selectedGps || routeGeom.data?.line || companySegments.length > 0);
+
+  const mapHeadingRef = useRef<HTMLHeadingElement>(null);
+  const mapToggleRef = useRef<HTMLButtonElement>(null);
+  const mapToggleWasFocused = useRef(false);
+
+  const handleMapToggleClick = () => {
+    if (companyMapLoading) return;
+    if (companyMap.error && !companyMapForbidden) {
+      mapToggleWasFocused.current = document.activeElement === mapToggleRef.current;
+      companyMap.retry();
+      return;
+    }
+    if (companySegments.length > 0) {
+      setShowCompanyMap(v => !v);
+    }
+  };
+
+  useLayoutEffect(() => {
+    if (!mapToggleWasFocused.current || companyMapLoading) return;
+    const toggleUnavailable = companyMapForbidden || (!companyMap.error && companySegments.length === 0);
+    if (!toggleUnavailable) {
+      mapToggleWasFocused.current = document.activeElement === mapToggleRef.current;
+      return;
+    }
+    mapToggleWasFocused.current = false;
+    const active = document.activeElement;
+    if (!active || active === document.body || active === mapToggleRef.current) {
+      mapHeadingRef.current?.focus({preventScroll: true});
+    }
+  }, [companyMapLoading, companyMapForbidden, companyMap.error, companySegments.length]);
+
+  const cancelJump = useRef<(() => void) | null>(null);
+  const [jumpSeq, setJumpSeq] = useState(0);
+
+  useLayoutEffect(() => {
+    if (!jumpSeq) return;
+    cancelJump.current = scrollToTarget(candidateHeading.current);
+    return () => {
+      cancelJump.current?.();
+      cancelJump.current = null;
+    };
+  }, [jumpSeq]);
 
   function choose(value:EvidenceSource) {
     setCursors([]);
     setSource(value);
-    candidateHeading.current?.focus({preventScroll:true});
-    candidateHeading.current?.scrollIntoView({block:'start'});
+    setJumpSeq(seq => seq + 1);
   }
   function reload() {
     setRecord(undefined);
@@ -323,9 +379,11 @@ function CaseDetail({id, project}: {id:string; project:string}) {
             <h2>{report.reporterDisplayName || 'Người phản ánh'}</h2>
             <span className="recordFacts">Phản ánh <ShortId value={report.reportId} label="mã phản ánh"/></span>
           </header>
+          {report.originalEvidence.length === 0 && report.supplements.every(entry => entry.evidence.length === 0) &&
+            <RecordPreview kind="field" compact fallbackLabel="Chưa có ảnh phản ánh"/>}
           <p className="caseDescription">{report.description}</p>
           <p className="recordFacts">Tiếp nhận {formatDateTime(report.receivedAt)}</p>
-          <ReportPhotos title="Ảnh gốc" photos={report.originalEvidence} caseId={id} reportId={report.reportId} source={source} choose={choose}/>
+          {report.originalEvidence.length > 0 && <ReportPhotos title="Ảnh gốc" photos={report.originalEvidence} caseId={id} reportId={report.reportId} source={source} choose={choose}/>}
           {report.supplements.map(entry => <section className="caseSupplement" key={entry.id}>
             <header><h3>Bổ sung phản ánh</h3><ShortId value={entry.id} label="mã bổ sung"/></header>
             <p className="caseDescription">{entry.description}</p><p className="recordFacts">Tiếp nhận {formatDateTime(entry.receivedAt)}</p>
@@ -336,38 +394,6 @@ function CaseDetail({id, project}: {id:string; project:string}) {
         </article>)}
       </div>
       <div className="stack caseRouting">
-        {hasMapContent && <section className="recordCard stack caseMapCard" aria-label="Bản đồ vị trí ảnh và mạng tuyến công ty">
-          <div className="caseMapHeader">
-            <h2>Bản đồ vị trí &amp; mạng tuyến công ty</h2>
-            {companySegments.length > 0 && (
-              <button
-                type="button"
-                className="secondary caseMapToggle"
-                aria-pressed={showCompanyMap}
-                onClick={() => setShowCompanyMap(v => !v)}
-              >
-                <Layers size={14} aria-hidden="true"/>
-                <span>Mạng tuyến công ty ({companySegments.length})</span>
-              </button>
-            )}
-          </div>
-          <p className="recordFacts">
-            {selectedGps
-              ? `GPS ảnh: ${selectedGps[1].toFixed(6)}, ${selectedGps[0].toFixed(6)}`
-              : 'Chọn một ảnh bên trái để ghim tọa độ GPS lên bản đồ.'}
-            {companyMap.data && companySegments.length === 0 ? ' · Chưa có dữ liệu tuyến công ty từ máy chủ.' : ''}
-          </p>
-          <div className="caseMapViewport">
-            <Suspense fallback={<p className="recordFacts">Đang tải bản đồ…</p>}>
-              <RouteMap
-                project={project}
-                line={routeGeom.data?.line}
-                segments={showCompanyMap ? companySegments : []}
-                position={selectedGps}
-              />
-            </Suspense>
-          </div>
-        </section>}
         <section className="recordCard stack caseCandidates" aria-labelledby="case-candidates-title">
           <h2 id="case-candidates-title" ref={candidateHeading} tabIndex={-1}>Ứng viên định tuyến</h2>
           {!source && <p className="recordFacts">Chọn ảnh hoặc phản ánh bên trái để đối chiếu với tim tuyến.</p>}
@@ -410,6 +436,72 @@ function CaseDetail({id, project}: {id:string; project:string}) {
               if (candidateData?.nextCursor) setCursors(previous=>[...previous,candidateData.nextCursor!]);
             }}>Trang sau</button>
           </nav>}
+        </section>
+        <section className="recordCard stack caseMapCard" aria-labelledby="case-map-title">
+          <div className="caseMapHeader">
+            <h2 id="case-map-title" ref={mapHeadingRef} tabIndex={-1}>Bản đồ vị trí &amp; mạng tuyến công ty</h2>
+          </div>
+          <div className="caseMapControls">
+            {companyMapForbidden ? (
+              <span className="recordFacts" role="status">Không có quyền xem lớp mạng tuyến công ty.</span>
+            ) : (
+              <button
+                ref={mapToggleRef}
+                type="button"
+                className="secondary caseMapToggle"
+                aria-busy={companyMapLoading || undefined}
+                aria-disabled={companyMapLoading || undefined}
+                aria-pressed={!companyMapLoading && !companyMap.error && companySegments.length > 0 ? showCompanyMap : undefined}
+                disabled={!companyMapLoading && !companyMap.error && companySegments.length === 0}
+                onFocus={() => { mapToggleWasFocused.current = true; }}
+                onBlur={event => {
+                  if (companyMapLoading || event.relatedTarget !== null) {
+                    mapToggleWasFocused.current = false;
+                  }
+                }}
+                onClick={handleMapToggleClick}
+              >
+                <Layers size={14} aria-hidden="true"/>
+                <span>
+                  {companyMapLoading
+                    ? 'Đang tải tuyến…'
+                    : companyMap.error
+                      ? 'Thử tải lại'
+                      : companySegments.length > 0
+                        ? `Mạng tuyến (${companySegments.length})`
+                        : 'Chưa có dữ liệu mạng tuyến'}
+                </span>
+              </button>
+            )}
+          </div>
+          <p className="recordFacts caseMapGps">
+            {selectedGps
+              ? `GPS ảnh: ${selectedGps[1].toFixed(6)}, ${selectedGps[0].toFixed(6)}`
+              : source?.evidenceId
+                ? 'Ảnh đang chọn chưa có tọa độ GPS để ghim lên bản đồ.'
+                : source
+                  ? 'Phản ánh đang chọn chưa có ảnh chứa tọa độ GPS để ghim lên bản đồ.'
+                  : 'Chọn một ảnh bên trái để ghim tọa độ GPS lên bản đồ.'}
+          </p>
+          {companyMap.error && !companyMapForbidden && (
+            <p className="recordFacts" role="status">Không tải được lớp mạng tuyến công ty.</p>
+          )}
+          {hasMapContent ? (
+            <div className="caseMapViewport">
+              <Suspense fallback={<p className="recordFacts">Đang tải bản đồ…</p>}>
+                <RouteMap
+                  project={project}
+                  line={routeGeom.data?.line}
+                  segments={showCompanyMap ? companySegments : []}
+                  position={selectedGps}
+                />
+              </Suspense>
+            </div>
+          ) : mapDataPending ? (
+            <p className="recordFacts">Đang tải dữ liệu bản đồ…</p>
+          ) : !companyMap.error || companyMapForbidden ? (
+            <p className="recordFacts">Chưa có tọa độ GPS ảnh hoặc dữ liệu tuyến để hiển thị bản đồ.</p>
+          ) : null}
         </section>
         {unassigned(current) && (capabilities.decideCase ? <CaseActions
           record={current} project={project} root={root} candidates={candidateData?.source.caseVersion === current.version ? candidateData : undefined}
@@ -463,7 +555,7 @@ function CasePhoto({title, photo, path, active, choose}: {title:string; photo:Ph
   return <figure className="casePhoto">
     {validPath && !failed
       ? <button type="button" className="caseImageButton" aria-label={'Mở '+title.toLowerCase()} onClick={()=>{setLargeFailed(false);setOpened(true);}}>
-          <img key={attempt} src={path} loading="lazy" alt={title} onError={()=>setFailed(true)}/>
+          <RecordPreview key={attempt} kind="field" compact src={path} onImageError={()=>setFailed(true)}/>
         </button>
       : <div className="caseImageFallback">
           <ImageOff size={21} aria-hidden="true"/><span>{validPath ? 'Chưa tải được ảnh' : 'Chưa có đường dẫn ảnh cho phản ánh này'}</span>
